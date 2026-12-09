@@ -9,4 +9,11 @@ document.addEventListener('contextmenu', (e) => {
   if (!t.closest('input, textarea')) e.preventDefault();
 });
 
+// 仅在非 Tauri 网页环境注册 PWA 离线缓存 Service Worker
+if ('serviceWorker' in navigator && !('__TAURI_INTERNALS__' in window) && location.protocol === 'https:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
 createRoot(document.getElementById('root')!).render(<App />);

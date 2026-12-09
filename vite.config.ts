@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 const host: string | undefined = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
+  base: './',
   plugins: [react()],
   clearScreen: false,
   server: {
