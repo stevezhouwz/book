@@ -70,6 +70,42 @@ function useAutoLock() {
   }, []);
 }
 
+function useKeyboardAvoid() {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const sync = () => {
+      if (!vv) return;
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      document.documentElement.style.setProperty('--kb', `${kb}px`);
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el || !el.matches('input, textarea')) return;
+      setTimeout(() => {
+        sync();
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 150);
+      setTimeout(() => {
+        sync();
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 360);
+    };
+    const onFocusOut = () => {
+      setTimeout(sync, 120);
+    };
+    vv?.addEventListener('resize', sync);
+    vv?.addEventListener('scroll', sync);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      vv?.removeEventListener('resize', sync);
+      vv?.removeEventListener('scroll', sync);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+}
+
 export default function App() {
   const ready = useApp((s) => s.ready);
   const error = useApp((s) => s.error);
@@ -82,6 +118,7 @@ export default function App() {
   }, []);
   useTheme();
   useAutoLock();
+  useKeyboardAvoid();
 
   if (error)
     return (

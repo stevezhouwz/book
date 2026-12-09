@@ -60,6 +60,7 @@ function EntryForm({ req }: { req: EntryReq }) {
   const [toId, setToId] = useState<string>(init.toAccountId ?? accounts.find((a) => a.id !== accId)?.id ?? '');
   const [date, setDate] = useState(init.date ?? now());
   const [note, setNote] = useState(init.note ?? '');
+  const [noteFocused, setNoteFocused] = useState(false);
   const [picker, setPicker] = useState<null | 'acc' | 'to'>(null);
   const [dateOpen, setDateOpen] = useState(false);
 
@@ -252,11 +253,25 @@ function EntryForm({ req }: { req: EntryReq }) {
           placeholder="备注…"
           value={note}
           maxLength={60}
+          onFocus={() => setNoteFocused(true)}
+          onBlur={() => setNoteFocused(false)}
           onChange={(e) => setNote(e.target.value)}
         />
+        {noteFocused && (
+          <button
+            className="btn btn-primary btn-sm"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              (document.activeElement as HTMLElement | null)?.blur();
+              setNoteFocused(false);
+            }}
+          >
+            完成
+          </button>
+        )}
       </div>
 
-      <div className="keypad-tray">
+      <div className={cls('keypad-tray', noteFocused && 'hidden')}>
         <div className="keypad">
           {['1', '2', '3', 'del', '4', '5', '6', '+', '7', '8', '9', '-', '.', '0', 'again', 'ok'].map((k) => {
             if (k === 'del')
