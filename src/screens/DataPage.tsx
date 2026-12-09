@@ -2,8 +2,8 @@ import { useState } from 'react';
 import dayjs from 'dayjs';
 import { useApp } from '../lib/store';
 import { Group, PageShell, Row } from '../components/ui';
-import { parseCSV, parseJSON, toCSV, toJSON } from '../lib/backup';
-import { openTextFile, saveTextFile } from '../lib/platform';
+import { parseBillFile, parseJSON, toCSV, toJSON } from '../lib/backup';
+import { openBinaryFile, openTextFile, saveTextFile } from '../lib/platform';
 import { defaultAccounts, defaultCategories, defaultLedgers } from '../lib/defaults';
 
 export function DataPage() {
@@ -50,19 +50,31 @@ export function DataPage() {
       toast('数据已恢复', 'success');
     });
 
-  const importCSV = () =>
+  const currentLedgerId = useApp((s) => s.settings.currentLedgerId || 'default');
+
+  const importBill = () =>
     run(async () => {
-      const text = await openTextFile('.csv,text/csv');
-      if (!text) return;
-      const { txs, newCats, newAccs } = parseCSV(text, data);
+      const file = await openBinaryFile('.csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      if (!file) return;
+      const res = await parseBillFile(file.name, file.buffer, data, currentLedgerId);
+      const expCount = res.txs.filter((t) => t.type === 'expense').length;
+      const incCount = res.txs.filter((t) => t.type === 'income').length;
+      const extra = [
+        res.newCats.length ? `新建 ${res.newCats.length} 个分类` : '',
+        res.newAccs.length ? `新建 ${res.newAccs.length} 个账户` : '',
+        res.skipped ? `已跳过 ${res.skipped} 笔不计收支/关闭订单` : '',
+        res.deduped ? `已自动去重 ${res.deduped} 笔` : '',
+      ]
+        .filter(Boolean)
+        .join('；');
       const ok = await confirm({
-        title: '导入 CSV？',
-        message: `将追加 ${txs.length} 笔记录${newCats.length ? `，新建 ${newCats.length} 个分类` : ''}${newAccs.length ? `，新建 ${newAccs.length} 个账户` : ''}。`,
-        okText: '导入',
+        title: `导入${res.platform}？`,
+        message: `识别到 ${res.txs.length} 笔有效记录（支出 ${expCount} 笔、收入 ${incCount} 笔）。${extra ? extra + '。' : ''}`,
+        okText: '确认导入',
       });
       if (!ok) return;
-      await appendData({ transactions: txs, categories: newCats, accounts: newAccs });
-      toast(`成功导入 ${txs.length} 笔`, 'success');
+      await appendData({ transactions: res.txs, categories: res.newCats, accounts: res.newAccs });
+      toast(`成功导入 ${res.txs.length} 笔账单`, 'success');
     });
 
   const clearAll = () =>
@@ -105,10 +117,16 @@ export function DataPage() {
       </Group>
       <Group title="导入">
         <Row icon="repeat" color="#C98A3D" title="从 JSON 备份恢复" sub="将覆盖当前所有数据" onClick={importJSON} />
-        <Row icon="trending" color="#4676A6" title="从 CSV 导入账单" sub="追加到现有数据" onClick={importCSV} />
+        <Row
+          icon="trending"
+          color="#4676A6"
+          title="微信 / 支付宝 / CSV 账单导入"
+          sub="支持微信 .xlsx/.csv、支付宝 .csv（自动识别编码与去重）"
+          onClick={importBill}
+        />
       </Group>
       <p className="page-tip">
-        CSV 格式：日期, 类型, 金额, 分类, 账户, 转入账户, 备注。类型填「支出 / 收入 / 转账」，日期如 2026-01-31 12:30。
+        支持直接导入微信支付导出的 .xlsx / .csv 账单、支付宝导出的 .csv 账单（自动处理 GBK 中文编码与去重），以及本软件导出的标准 CSV。
       </p>
       <Group>
         <Row title="清空所有数据" danger onClick={clearAll} chevron={false} />

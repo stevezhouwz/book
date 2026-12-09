@@ -41,6 +41,32 @@ export async function saveTextFile(filename: string, content: string, ext: strin
   return true;
 }
 
+/** 选择并读取一个二进制文件（支持 .xlsx / .csv 等） */
+export async function openBinaryFile(accept: string): Promise<{ name: string; buffer: ArrayBuffer } | null> {
+  if (isTauri()) {
+    const { open } = await import('@tauri-apps/plugin-dialog');
+    const path = await open({ multiple: false, directory: false });
+    if (!path || Array.isArray(path)) return null;
+    const { readFile } = await import('@tauri-apps/plugin-fs');
+    const bytes = await readFile(path);
+    return { name: path.split(/[/\\]/).pop() || 'bill', buffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = () => {
+      const f = input.files?.[0];
+      if (!f) return resolve(null);
+      f.arrayBuffer().then(
+        (buffer) => resolve({ name: f.name, buffer }),
+        () => resolve(null),
+      );
+    };
+    input.click();
+  });
+}
+
 /** 选择并读取一个文本文件 */
 export async function openTextFile(accept: string): Promise<string | null> {
   if (isTauri()) {
