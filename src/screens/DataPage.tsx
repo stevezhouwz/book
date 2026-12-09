@@ -1,15 +1,27 @@
 import { useState } from 'react';
+import { CheckCircle2, CircleAlert } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useApp } from '../lib/store';
-import { Group, PageShell, Row } from '../components/ui';
+import { Group, PageShell, Progress, Row } from '../components/ui';
 import { parseBillFile, parseJSON, toCSV, toJSON } from '../lib/backup';
 import { openBinaryFile, openTextFile, saveTextFile } from '../lib/platform';
 import { defaultAccounts, defaultCategories, defaultLedgers } from '../lib/defaults';
+
+interface ImportProgress {
+  pct: number;
+  stage: string;
+  detail?: string;
+  done?: boolean;
+  error?: string;
+}
+
+const tick = () => new Promise<void>((r) => setTimeout(r, 50));
 
 export function DataPage() {
   const data = useApp((s) => s.data);
   const { toast, confirm, replaceAll, appendData } = useApp.getState();
   const [busy, setBusy] = useState(false);
+  const [imp, setImp] = useState<ImportProgress | null>(null);
   const stamp = dayjs().format('YYYYMMDD-HHmm');
 
   const run = async (fn: () => Promise<void>) => {
@@ -56,25 +68,44 @@ export function DataPage() {
     run(async () => {
       const file = await openBinaryFile('.csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       if (!file) return;
-      const res = await parseBillFile(file.name, file.buffer, data, currentLedgerId);
-      const expCount = res.txs.filter((t) => t.type === 'expense').length;
-      const incCount = res.txs.filter((t) => t.type === 'income').length;
-      const extra = [
-        res.newCats.length ? `新建 ${res.newCats.length} 个分类` : '',
-        res.newAccs.length ? `新建 ${res.newAccs.length} 个账户` : '',
-        res.skipped ? `已跳过 ${res.skipped} 笔不计收支/关闭订单` : '',
-        res.deduped ? `已自动去重 ${res.deduped} 笔` : '',
-      ]
-        .filter(Boolean)
-        .join('；');
-      const ok = await confirm({
-        title: `导入${res.platform}？`,
-        message: `识别到 ${res.txs.length} 笔有效记录（支出 ${expCount} 笔、收入 ${incCount} 笔）。${extra ? extra + '。' : ''}`,
-        okText: '确认导入',
-      });
-      if (!ok) return;
-      await appendData({ transactions: res.txs, categories: res.newCats, accounts: res.newAccs });
-      toast(`成功导入 ${res.txs.length} 笔账单`, 'success');
+      try {
+        setImp({ pct: 25, stage: '正在读取并解析账单…', detail: file.name });
+        await tick();
+        const res = await parseBillFile(file.name, file.buffer, data, currentLedgerId);
+        const expCount = res.txs.filter((t) => t.type === 'expense').length;
+        const incCount = res.txs.filter((t) => t.type === 'income').length;
+        const extra = [
+          res.newCats.length ? `新建 ${res.newCats.length} 个分类` : '',
+          res.newAccs.length ? `新建 ${res.newAccs.length} 个账户` : '',
+          res.skipped ? `已跳过 ${res.skipped} 笔不计收支/关闭订单` : '',
+          res.deduped ? `已自动去重 ${res.deduped} 笔` : '',
+        ]
+          .filter(Boolean)
+          .join('；');
+        setImp(null);
+        const ok = await confirm({
+          title: `导入${res.platform}？`,
+          message: `识别到 ${res.txs.length} 笔有效记录（支出 ${expCount} 笔、收入 ${incCount} 笔）。${extra ? extra + '。' : ''}`,
+          okText: '确认导入',
+        });
+        if (!ok) return;
+        setImp({ pct: 75, stage: `正在写入${res.platform}…`, detail: `共 ${res.txs.length} 笔记录` });
+        await tick();
+        await appendData({ transactions: res.txs, categories: res.newCats, accounts: res.newAccs });
+        setImp({
+          pct: 100,
+          stage: '导入成功！',
+          detail: `已导入 ${res.txs.length} 笔（支出 ${expCount} · 收入 ${incCount}）`,
+          done: true,
+        });
+      } catch (e) {
+        setImp({
+          pct: 100,
+          stage: '导入未完成',
+          error: String((e as Error)?.message ?? e),
+          done: true,
+        });
+      }
     });
 
   const clearAll = () =>
@@ -131,6 +162,34 @@ export function DataPage() {
       <Group>
         <Row title="清空所有数据" danger onClick={clearAll} chevron={false} />
       </Group>
+
+      {imp && (
+        <div className="dialog-root" role="dialog" aria-modal="true" aria-label={imp.stage}>
+          <div className="dialog-backdrop" onClick={() => imp.done && setImp(null)} />
+          <div className="dialog card imp-dialog">
+            <div className="imp-head">
+              {imp.error ? (
+                <CircleAlert size={22} className="neg" />
+              ) : imp.done ? (
+                <CheckCircle2 size={22} style={{ color: 'var(--income)' }} />
+              ) : null}
+              <h3>{imp.stage}</h3>
+              <span className="num muted">{imp.pct}%</span>
+            </div>
+            <Progress value={imp.pct / 100} color={imp.error ? 'var(--expense)' : imp.done ? 'var(--income)' : undefined} />
+            {(imp.error || imp.detail) && (
+              <p className={imp.error ? 'neg' : undefined} style={{ marginTop: 12, marginBottom: imp.done ? 16 : 4 }}>
+                {imp.error || imp.detail}
+              </p>
+            )}
+            {imp.done && (
+              <button className="btn btn-primary block" onClick={() => setImp(null)}>
+                {imp.error ? '关闭' : '完成'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </PageShell>
   );
 }

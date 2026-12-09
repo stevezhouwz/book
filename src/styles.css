@@ -3578,6 +3578,22 @@ button:disabled {
   color: var(--income);
 }
 
+.imp-dialog {
+  display: flex;
+  flex-direction: column;
+}
+.imp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.imp-head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 16.5px;
+}
+
 /* ========= 桌面 / 平板 Hover 与自适应边距 ========= */
 @media (hover: hover) {
   .tx:hover,
