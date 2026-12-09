@@ -157,7 +157,7 @@ function BudgetEditor({ value, onClose }: { value: Budget | 'new' | 'total' | nu
           <span>每月预算金额</span>
           <div className="big-input-row">
             <em>{cur}</em>
-            <input autoFocus value={amt} inputMode="decimal" placeholder="0" onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ''))} />
+            <input value={amt} inputMode="decimal" placeholder="0" onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ''))} />
           </div>
         </label>
         <div className="field">

@@ -2035,8 +2035,8 @@ button:disabled {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: max(var(--kb, 0px), var(--kb-fallback, 0px));
-  transition: padding-bottom 0.24s var(--ease);
+  padding-bottom: var(--kb, 0px);
+  transition: padding-bottom 0.22s var(--ease);
 }
 .sheet-backdrop {
   position: absolute;
@@ -2051,7 +2051,8 @@ button:disabled {
   position: relative;
   width: 100%;
   max-width: 520px;
-  max-height: calc(92dvh - max(var(--kb, 0px), var(--kb-fallback, 0px)));
+  max-height: calc(92dvh - var(--kb, 0px));
+  overflow-x: hidden;
   background: var(--surface-solid);
   backdrop-filter: blur(44px) saturate(210%);
   -webkit-backdrop-filter: blur(44px) saturate(210%);
@@ -2100,8 +2101,9 @@ button:disabled {
 }
 .sheet-body {
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 16px calc(var(--safe-bottom) + 18px);
+  padding: 4px 16px calc(var(--safe-bottom) + 20px);
 }
 .sheet-list {
   margin: 0 -16px;
@@ -2593,6 +2595,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 .field > span {
   font-size: 13px;
@@ -2600,6 +2603,8 @@ button:disabled {
   color: var(--muted);
 }
 .field input {
+  width: 100%;
+  min-width: 0;
   height: 44px;
   padding: 0 14px;
   border-radius: 13px;
@@ -2607,12 +2612,16 @@ button:disabled {
   border: 1px solid var(--border);
   font-size: 15px;
 }
-.field input:focus,
+.field > input:focus,
 .note-input:focus,
 .cat-preview input:focus,
 .big-input-row:focus-within {
   border-color: rgba(37, 99, 235, 0.45);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.big-input-row input:focus {
+  border: 0;
+  box-shadow: none;
 }
 .field-row {
   flex-direction: row;
@@ -2626,6 +2635,8 @@ button:disabled {
 }
 
 .big-input-row {
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2633,17 +2644,21 @@ button:disabled {
   border-radius: 15px;
   background: var(--fill);
   border: 1px solid var(--border);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .big-input-row em {
   font-style: normal;
   font-size: 24px;
   font-weight: 700;
   color: var(--muted);
+  flex-shrink: 0;
 }
 .big-input-row input {
   background: none;
   border: 0;
   padding: 0;
+  width: 100%;
+  min-width: 0;
   height: 48px;
   font-size: 28px;
   font-weight: 700;
