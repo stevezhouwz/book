@@ -1,0 +1,69 @@
+name: Build iOS Only
+
+on:
+  push:
+    tags: ['ios-*']
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build iOS IPA
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust (iOS arm64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Install frontend dependencies & generate icons
+        run: |
+          npm ci
+          npx tauri icon app-icon.png
+
+      - name: Initialize iOS project & configure Info.plist
+        run: |
+          npx tauri ios init --ci
+          PLIST=$(find src-tauri/gen/apple -name "Info.plist" -path "*_iOS/*" | head -n 1)
+          if [ -n "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 流光记账" "$PLIST" 2>/dev/null || \
+              /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 流光记账" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 使用面容 ID 解锁流光记账" "$PLIST" 2>/dev/null || true
+          fi
+          PBX=$(find src-tauri/gen/apple -name "project.pbxproj" | head -n 1)
+          python3 -c '
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          s = s.replace("PRODUCT_BUNDLE_IDENTIFIER =", "CODE_SIGNING_ALLOWED = NO;\n\t\t\t\tCODE_SIGNING_REQUIRED = NO;\n\t\t\t\tCODE_SIGN_IDENTITY = \"\";\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER =")
+          p.write_text(s)
+          ' "$PBX"
+
+      - name: Build frontend & unsigned iOS IPA
+        run: |
+          npx tauri ios build --ci --target aarch64 || true
+          APP_PATH=$(find src-tauri/gen/apple/build -name "*.app" | head -n 1)
+          echo "Found APP: $APP_PATH"
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: .app bundle not found after tauri ios build"
+            find src-tauri/gen/apple -maxdepth 4
+            exit 1
+          fi
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r -q LumenLedger-iOS-unsigned.ipa Payload
+
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumenLedger-iOS-IPA
+          path: LumenLedger-iOS-unsigned.ipa
+          retention-days: 30
