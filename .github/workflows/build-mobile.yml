@@ -117,27 +117,29 @@ jobs:
       - name: Build frontend & unsigned iOS IPA
         run: |
           npm run build
-          XCODEPROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n 1)
+          cd src-tauri
+          XCODEPROJ=$(find gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n 1)
           echo "=== xcodebuild -list ==="
           xcodebuild -list -project "$XCODEPROJ"
           SCHEME=$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{f=1;next} f && NF{gsub(/^[ \t]+/, ""); print; exit}')
           CONFIG=$(xcodebuild -list -project "$XCODEPROJ" | awk '/Build Configurations:/{f=1;next} /^$/{f=0} f && tolower($1)=="release"{print $1; exit}')
           CONFIG="${CONFIG:-release}"
           echo "Building project=$XCODEPROJ scheme=$SCHEME config=$CONFIG"
-          xcodebuild \
+          xcodebuild archive \
             -project "$XCODEPROJ" \
             -scheme "$SCHEME" \
             -configuration "$CONFIG" \
             -sdk iphoneos \
-            -derivedDataPath build/ios \
+            -archivePath gen/apple/build/LumenLedger.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
-          APP_PATH=$(find build/ios/Build/Products -name "*.app" | head -n 1)
+            ENABLE_USER_SCRIPT_SANDBOXING=NO
+          APP_PATH=$(find gen/apple/build/LumenLedger.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -n 1)
           echo "Found APP: $APP_PATH"
-          mkdir -p Payload
-          cp -R "$APP_PATH" Payload/
+          mkdir -p ../Payload
+          cp -R "$APP_PATH" ../Payload/
+          cd ..
           zip -r -q LumenLedger-iOS-unsigned.ipa Payload
 
       - name: Upload iOS IPA
