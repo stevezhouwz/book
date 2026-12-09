@@ -167,21 +167,21 @@ export function Home() {
 
             <div className="hero-label">本月总支出</div>
             <div className="hero-amount hero-amount-lg">
-              <Amount cents={mt.expense} currency={cur} />
+              <Amount cents={mt.expense} currency={cur} animate />
             </div>
 
             <div className="hero-curve">
-              <SplineArea values={cumExpenseCurve} color="#E0F2FE" height={58} />
+              <SplineArea key={month} values={cumExpenseCurve} color="#E0F2FE" height={58} />
             </div>
 
             <div className="hero-pills">
               <div className="hero-pill">
                 <span>本月收入</span>
-                <Amount cents={mt.income} currency={cur} className="hero-pill-val" />
+                <Amount cents={mt.income} currency={cur} animate className="hero-pill-val" />
               </div>
               <div className="hero-pill">
                 <span>本月结余</span>
-                <Amount cents={mt.balance} currency={cur} className="hero-pill-val" />
+                <Amount cents={mt.balance} currency={cur} animate className="hero-pill-val" />
               </div>
             </div>
           </section>

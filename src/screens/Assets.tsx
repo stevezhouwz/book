@@ -63,7 +63,7 @@ export function Assets() {
           </button>
         </div>
         <div className="hero-amount hero-amount-lg">
-          <Amount cents={assets - debts} currency={cur} masked={masked} />
+          <Amount cents={assets - debts} currency={cur} masked={masked} animate />
         </div>
         {(assets > 0 || debts > 0) && (
           <div className="ratio-bar" aria-hidden="true">

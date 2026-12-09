@@ -131,7 +131,7 @@ export function Stats() {
           <div className="stat-head-main">
             <div className="stat-label">总{label}</div>
             <div className="stat-total">
-              <Amount cents={total} currency={cur} />
+              <Amount cents={total} currency={cur} animate />
             </div>
           </div>
           {saveRate !== null && (

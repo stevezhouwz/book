@@ -43,10 +43,10 @@ export function SplineArea({
           <stop offset="100%" stopColor={color} stopOpacity="0.0" />
         </linearGradient>
       </defs>
-      <path d={area} fill={`url(#sg-${gid})`} />
-      <path d={d} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={last.x} cy={last.y} r="4" fill={color} />
-      <circle cx={last.x} cy={last.y} r="8" fill={color} opacity="0.22" />
+      <path d={area} fill={`url(#sg-${gid})`} className="spline-area" />
+      <path d={d} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="spline-line" />
+      <circle cx={last.x} cy={last.y} r="4" fill={color} className="spline-dot" />
+      <circle cx={last.x} cy={last.y} r="9" fill={color} className="spline-pulse" />
     </svg>
   );
 }
@@ -124,7 +124,11 @@ export function Bars({
           <div className="bar-track">
             <div
               className="bar"
-              style={{ height: d.value ? `max(${(d.value / max) * 100}%, 4px)` : 0, background: color }}
+              style={{
+                height: d.value ? `max(${(d.value / max) * 100}%, 4px)` : 0,
+                background: color,
+                animationDelay: `${Math.min(i * 14, 220)}ms`,
+              }}
             />
           </div>
           <span className="bar-label">{i % labelEvery === 0 || i === data.length - 1 ? d.label : ''}</span>
