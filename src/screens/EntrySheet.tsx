@@ -169,7 +169,7 @@ function EntryForm({ req }: { req: EntryReq }) {
       </div>
 
       {type !== 'transfer' ? (
-        <div className="cat-grid dp-anim" key={type}>
+        <div className={cls('cat-grid dp-anim', noteFocused && 'compact-hide')} key={type}>
           {cats.map((c) => (
             <button
               key={c.id}
@@ -192,7 +192,7 @@ function EntryForm({ req }: { req: EntryReq }) {
           </button>
         </div>
       ) : (
-        <div className="transfer-box dp-anim" key="transfer">
+        <div className={cls('transfer-box dp-anim', noteFocused && 'compact-hide')} key="transfer">
           <button className="transfer-acc card" onClick={() => setPicker('acc')}>
             <small>转出</small>
             {acc ? <AccChip name={acc.name} icon={acc.icon} color={acc.color} /> : '选择账户'}
@@ -227,6 +227,7 @@ function EntryForm({ req }: { req: EntryReq }) {
           <button
             key={tag}
             className={cls('qtag', note === tag && 'active')}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               haptic();
               setNote(note === tag ? '' : tag);
@@ -238,16 +239,18 @@ function EntryForm({ req }: { req: EntryReq }) {
       </div>
 
       <div className="entry-meta">
-        {type !== 'transfer' && (
+        {type !== 'transfer' && !noteFocused && (
           <button className="chip" onClick={() => setPicker('acc')}>
             {acc ? <AccChip name={acc.name} icon={acc.icon} color={acc.color} /> : '选择账户'}
             <ChevronDown size={13} />
           </button>
         )}
-        <button className="chip" onClick={() => setDateOpen(true)}>
-          <CalendarClock size={14} />
-          {dateText}
-        </button>
+        {!noteFocused && (
+          <button className="chip" onClick={() => setDateOpen(true)}>
+            <CalendarClock size={14} />
+            {dateText}
+          </button>
+        )}
         <input
           className="note-input"
           placeholder="备注…"
@@ -271,7 +274,7 @@ function EntryForm({ req }: { req: EntryReq }) {
         )}
       </div>
 
-      <div className={cls('keypad-tray', noteFocused && 'hidden')}>
+      <div className={cls('keypad-tray', noteFocused && 'compact-hide')}>
         <div className="keypad">
           {['1', '2', '3', 'del', '4', '5', '6', '+', '7', '8', '9', '-', '.', '0', 'again', 'ok'].map((k) => {
             if (k === 'del')

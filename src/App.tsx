@@ -86,13 +86,16 @@ function useKeyboardAvoid() {
       document.documentElement.scrollLeft = 0;
       document.documentElement.scrollTop = 0;
     };
+    const scrollEl = (el: HTMLElement) => {
+      sync();
+      el.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+    };
     const onFocusIn = (e: FocusEvent) => {
       const el = e.target as HTMLElement | null;
       if (!el || !el.matches('input, textarea')) return;
-      setTimeout(() => {
-        sync();
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-      }, 160);
+      setTimeout(() => scrollEl(el), 60);
+      setTimeout(() => scrollEl(el), 220);
+      setTimeout(() => scrollEl(el), 400);
     };
     const onFocusOut = () => {
       setTimeout(() => {
@@ -103,13 +106,20 @@ function useKeyboardAvoid() {
         sync();
       }, 140);
     };
+    const onVvResize = () => {
+      sync();
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active.matches('input, textarea')) {
+        active.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+      }
+    };
     sync();
-    vv?.addEventListener('resize', sync);
+    vv?.addEventListener('resize', onVvResize);
     vv?.addEventListener('scroll', sync);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     return () => {
-      vv?.removeEventListener('resize', sync);
+      vv?.removeEventListener('resize', onVvResize);
       vv?.removeEventListener('scroll', sync);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
