@@ -9,7 +9,7 @@ import { Empty, PageShell, Switch } from '../components/ui';
 import { Amount } from '../components/Amount';
 import { TxItem } from '../components/TxItem';
 import type { Account, AccountType } from '../lib/types';
-import { centsToInput, cls, dayLabel, fmt, uid } from '../lib/utils';
+import { centsToInput, clampMoneyInput, cls, dayLabel, fmt, uid } from '../lib/utils';
 
 const GROUPS: { title: string; types: AccountType[] }[] = [
   { title: '资金账户', types: ['cash', 'debit', 'alipay', 'wechat', 'other'] },
@@ -243,7 +243,7 @@ export function AccountEditor({ value, onClose }: { value: Account | 'new' | nul
             value={bal}
             inputMode="decimal"
             placeholder="0.00"
-            onChange={(e) => setBal(e.target.value.replace(/[^\d.-]/g, ''))}
+            onChange={(e) => setBal(clampMoneyInput(e.target.value, true))}
           />
         </label>
         <div className="field">

@@ -6,9 +6,10 @@ import { budgetStatus } from '../lib/stats';
 import { PageShell, Empty, Progress } from '../components/ui';
 import { Donut } from '../components/Charts';
 import { Sheet } from '../components/Sheet';
+import { Amount } from '../components/Amount';
 import { CatIcon } from '../lib/icons';
 import type { Budget } from '../lib/types';
-import { centsToInput, cls, fmt, thisMonth, uid } from '../lib/utils';
+import { centsToInput, clampMoneyInput, cls, compact, fmt, thisMonth, uid } from '../lib/utils';
 
 export function BudgetPage() {
   const data = useApp((s) => s.data);
@@ -35,23 +36,23 @@ export function BudgetPage() {
       <section className="card budget-hero">
         {total ? (
           <>
-            <Donut items={[{ value: Math.min(total.spent, total.amount), color: ratio > 1 ? 'var(--expense)' : 'var(--accent)' }, { value: Math.max(remain, 0), color: 'transparent' }]} size={150} thickness={14}>
+            <Donut items={[{ value: Math.min(total.spent, total.amount), color: ratio > 1 ? 'var(--expense)' : 'var(--accent)' }, { value: Math.max(remain, 0), color: 'transparent' }]} size={140} thickness={13}>
               <small>{remain >= 0 ? '剩余' : '超支'}</small>
-              <b className="num">{fmt(Math.abs(remain), { decimals: false })}</b>
-              <small>{Math.round(ratio * 100)}%</small>
+              <b className="num">{compact(Math.abs(remain))}</b>
+              <small>{Math.min(999, Math.round(ratio * 100))}%</small>
             </Donut>
             <div className="budget-hero-info">
               <div>
                 <span>{dayjs().format('M月')}总预算</span>
-                <b className="num">{cur}{fmt(total.amount)}</b>
+                <b className="num"><Amount cents={total.amount} currency={cur} /></b>
               </div>
               <div>
                 <span>已支出</span>
-                <b className="num">{cur}{fmt(total.spent)}</b>
+                <b className="num"><Amount cents={total.spent} currency={cur} /></b>
               </div>
               <div>
                 <span>日均可用（剩 {daysLeft} 天）</span>
-                <b className="num">{cur}{fmt(Math.max(0, Math.floor(remain / daysLeft)))}</b>
+                <b className="num"><Amount cents={Math.max(0, Math.floor(remain / daysLeft))} currency={cur} /></b>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={() => setEditor(total)}>
                 修改总预算
@@ -157,7 +158,7 @@ function BudgetEditor({ value, onClose }: { value: Budget | 'new' | 'total' | nu
           <span>每月预算金额</span>
           <div className="big-input-row">
             <em>{cur}</em>
-            <input value={amt} inputMode="decimal" placeholder="0" onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ''))} />
+            <input value={amt} inputMode="decimal" placeholder="0" onChange={(e) => setAmt(clampMoneyInput(e.target.value))} />
           </div>
         </label>
         <div className="field">

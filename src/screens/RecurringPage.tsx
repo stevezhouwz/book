@@ -8,7 +8,7 @@ import { Sheet } from '../components/Sheet';
 import { DateTimePickerSheet } from '../components/DatePickers';
 import { CatIcon } from '../lib/icons';
 import type { Frequency, Recurring, TxType } from '../lib/types';
-import { centsToInput, cls, fmt, today, uid } from '../lib/utils';
+import { centsToInput, clampMoneyInput, cls, fmt, today, uid } from '../lib/utils';
 
 export function RecurringPage() {
   const data = useApp((s) => s.data);
@@ -175,7 +175,7 @@ function RecurringEditor({ value, onClose }: { value: Recurring | 'new' | null; 
           <span>金额</span>
           <div className="big-input-row">
             <em>{cur}</em>
-            <input value={amt} inputMode="decimal" placeholder="0" onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ''))} />
+            <input value={amt} inputMode="decimal" placeholder="0" onChange={(e) => setAmt(clampMoneyInput(e.target.value))} />
           </div>
         </label>
         {type !== 'transfer' && (

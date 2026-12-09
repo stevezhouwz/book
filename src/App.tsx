@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { useApp, type Route } from './lib/store';
 import { TabBar } from './components/TabBar';
 import { ConfirmHost, ToastHost } from './components/Overlays';
@@ -133,6 +134,12 @@ export default function App() {
   const tab = useApp((s) => s.tab);
   const stack = useApp((s) => s.stack);
   const locked = useApp((s) => s.locked);
+  const screenRef = useRef<HTMLElement>(null);
+  const [showTop, setShowTop] = useState(false);
+
+  useEffect(() => {
+    setShowTop(false);
+  }, [tab]);
 
   useEffect(() => {
     useApp.getState().init();
@@ -163,12 +170,26 @@ export default function App() {
         <i />
       </div>
       <div className="app">
-        <main className="screen" key={tab}>
+        <main
+          ref={screenRef}
+          className="screen"
+          key={tab}
+          onScroll={(e) => setShowTop(e.currentTarget.scrollTop > 360)}
+        >
           {tab === 'home' && <Home />}
           {tab === 'stats' && <Stats />}
           {tab === 'assets' && <Assets />}
           {tab === 'me' && <Me />}
         </main>
+        {showTop && (
+          <button
+            className="to-top glass"
+            onClick={() => screenRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label="回到顶部"
+          >
+            <ArrowUp size={15} /> 顶部
+          </button>
+        )}
         <TabBar />
       </div>
       {stack.map((r) => (

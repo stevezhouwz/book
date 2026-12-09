@@ -31,7 +31,11 @@ export function TabBar() {
               className={cls('tab', tab === t.k && 'active')}
               onClick={() => {
                 haptic();
-                setTab(t.k);
+                if (tab === t.k) {
+                  document.querySelector('.screen')?.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                  setTab(t.k);
+                }
               }}
             >
               <t.I size={21} strokeWidth={tab === t.k ? 2.4 : 1.9} />

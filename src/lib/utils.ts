@@ -52,6 +52,17 @@ export function centsToInput(cents: number) {
   return s.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
 }
 
+/** 规范化金额输入：最多 10 位整数（99亿）+ 2 位小数，防止超大数溢出精度 */
+export function clampMoneyInput(raw: string, allowNegative = false) {
+  let s = raw.replace(allowNegative ? /[^\d.-]/g : /[^\d.]/g, '');
+  const neg = allowNegative && s.startsWith('-');
+  s = s.replace(/-/g, '');
+  const parts = s.split('.');
+  const intPart = parts[0].slice(0, 10);
+  const decPart = parts.length > 1 ? '.' + parts.slice(1).join('').slice(0, 2) : '';
+  return (neg ? '-' : '') + intPart + decPart;
+}
+
 export async function hashText(text: string): Promise<string> {
   const input = 'lumen-ledger::' + text;
   try {
