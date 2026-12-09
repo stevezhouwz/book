@@ -1253,16 +1253,55 @@ button:disabled {
   font-size: 12px;
 }
 
+.tx-swipe {
+  position: relative;
+  overflow: hidden;
+}
+.tx-swipe + .tx-swipe {
+  border-top: 1px solid var(--line);
+}
+.tx-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 120px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.tx-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  transition: opacity 0.14s;
+}
+.tx-act:active {
+  opacity: 0.82;
+}
+.tx-act-dup {
+  background: var(--accent);
+}
+.tx-act-del {
+  background: var(--expense);
+}
 .tx {
+  position: relative;
+  z-index: 1;
+  background: var(--surface-solid);
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
-  transition: background 0.14s;
+  transition: transform 0.24s var(--ease), background 0.14s;
   cursor: pointer;
 }
-.tx + .tx {
-  border-top: 1px solid var(--line);
+.tx.dragging {
+  transition: none;
 }
 .tx:active {
   background: var(--fill);
@@ -1863,9 +1902,11 @@ button:disabled {
   inset: 0;
   z-index: 40;
   background: var(--bg);
+  box-shadow: -12px 0 36px rgba(15, 23, 42, 0.16);
   display: flex;
   flex-direction: column;
   animation: slideIn 0.26s var(--ease);
+  transition: transform 0.22s var(--ease);
 }
 .page.leaving {
   animation: slideOut 0.23s var(--ease) forwards;
@@ -1874,12 +1915,21 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(var(--safe-top) + 8px) 12px 8px;
+  padding: calc(var(--safe-top) + 8px) 14px 8px;
   background: var(--surface-strong);
   backdrop-filter: blur(32px) saturate(190%);
   -webkit-backdrop-filter: blur(32px) saturate(190%);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--glass-rim);
+}
+.back-orb {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  transition: transform 0.2s var(--spring), background 0.16s;
+}
+.back-orb:active {
+  transform: scale(0.86);
 }
 .page-head h1 {
   margin: 0;
@@ -3060,6 +3110,28 @@ button:disabled {
     opacity: 1;
     transform: none;
   }
+}
+
+.acc-filter-bar {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.acc-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+.acc-qtag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.acc-qtag i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .to-top {

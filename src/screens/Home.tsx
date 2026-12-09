@@ -40,8 +40,10 @@ export function Home() {
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | TxType>('all');
+  const [accFilter, setAccFilter] = useState<string>('all');
   const [limit, setLimit] = useState(40);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const activeAccounts = useMemo(() => data.accounts.filter((a) => !a.archived).sort((a, b) => a.sort - b.sort), [data.accounts]);
 
   useEffect(() => {
     if (searching) {
@@ -86,8 +88,9 @@ export function Home() {
         })
       : monthTxs;
     if (filter !== 'all') l = l.filter((t) => t.type === filter);
+    if (accFilter !== 'all') l = l.filter((t) => t.accountId === accFilter || t.toAccountId === accFilter);
     return l;
-  }, [data.transactions, monthTxs, query, filter, cat, acc]);
+  }, [data.transactions, monthTxs, query, filter, accFilter, cat, acc]);
   const groups = useMemo(() => groupByDay(list), [list]);
 
   const shift = (n: number) => setMonth(dayjs(month + '-01').add(n, 'month').format('YYYY-MM'));
@@ -233,6 +236,23 @@ export function Home() {
 
       <div className="filter-row">
         <Segmented value={filter} options={FILTERS} onChange={setFilter} className="seg-filter" />
+        {activeAccounts.length > 1 && (
+          <div className="acc-filter-bar" role="listbox" aria-label="按账户筛选">
+            <button className={cls('qtag', accFilter === 'all' && 'active')} onClick={() => setAccFilter('all')}>
+              全部账户
+            </button>
+            {activeAccounts.map((a) => (
+              <button
+                key={a.id}
+                className={cls('qtag acc-qtag', accFilter === a.id && 'active')}
+                onClick={() => setAccFilter(accFilter === a.id ? 'all' : a.id)}
+              >
+                <i style={{ background: a.color }} />
+                {a.name}
+              </button>
+            ))}
+          </div>
+        )}
         {query && <span className="muted small">找到 {list.length} 条</span>}
       </div>
 

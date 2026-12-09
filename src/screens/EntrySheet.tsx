@@ -52,7 +52,7 @@ function EntryForm({ req }: { req: EntryReq }) {
   const lastAcc = localStorage.getItem('lumen.lastAccount');
 
   const [type, setType] = useState<TxType>(init.type ?? 'expense');
-  const [expr, setExpr] = useState(editing ? centsToInput(editing.amount) : '');
+  const [expr, setExpr] = useState(init.amount ? centsToInput(init.amount) : '');
   const [catId, setCatId] = useState<string | null>(init.categoryId ?? null);
   const [accId, setAccId] = useState<string>(
     init.accountId ?? (accounts.find((a) => a.id === lastAcc) ? lastAcc! : accounts[0]?.id ?? ''),

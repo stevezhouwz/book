@@ -1,25 +1,67 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { useBack } from '../lib/back';
 import { cls, haptic } from '../lib/utils';
 import { Icon } from '../lib/icons';
 
-/** 二级页面外壳：右滑进入，返回动画 */
+/** 二级页面外壳：右滑进入、边缘侧滑返回、液态玻璃圆形返回键 */
 export function PageShell({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   const pop = useApp((s) => s.pop);
   const [leaving, setLeaving] = useState(false);
+  const [dragX, setDragX] = useState(0);
+  const swipe = useRef<{ x: number; y: number; active: boolean } | null>(null);
+
   const back = () => {
     if (leaving) return;
+    haptic(8);
     setLeaving(true);
     setTimeout(pop, 230);
   };
   useBack(!leaving, back);
+
+  const onTouchStart = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (t.clientX <= 34) swipe.current = { x: t.clientX, y: t.clientY, active: false };
+    else swipe.current = null;
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    if (!swipe.current) return;
+    const t = e.touches[0];
+    const dx = t.clientX - swipe.current.x;
+    const dy = Math.abs(t.clientY - swipe.current.y);
+    if (!swipe.current.active) {
+      if (dx > 10 && dx > dy * 1.35) swipe.current.active = true;
+      else if (dy > 14) {
+        swipe.current = null;
+        return;
+      }
+    }
+    if (swipe.current.active) setDragX(Math.max(0, dx));
+  };
+  const onTouchEnd = () => {
+    if (!swipe.current) return;
+    if (dragX > 88) {
+      setDragX(0);
+      back();
+    } else {
+      setDragX(0);
+    }
+    swipe.current = null;
+  };
+
   return (
-    <div className={cls('page', leaving && 'leaving')}>
+    <div
+      className={cls('page', leaving && 'leaving')}
+      style={dragX > 0 ? { transform: `translateX(${dragX}px)`, transition: 'none' } : undefined}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
+    >
       <header className="page-head">
-        <button className="icon-btn" onClick={back} aria-label="返回">
-          <ChevronLeft size={24} />
+        <button className="icon-btn glass back-orb" onClick={back} aria-label="返回">
+          <ChevronLeft size={21} strokeWidth={2.3} />
         </button>
         <h1>{title}</h1>
         <div className="page-right">{right}</div>
