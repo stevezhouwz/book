@@ -24,6 +24,8 @@ export const DEFAULT_SETTINGS: Settings = {
   currency: '¥',
   glassOpacity: 0.62,
   currentLedgerId: 'default',
+  nickname: '流光记账用户',
+  avatar: 'preset:default',
   lockEnabled: false,
   patternHash: '',
   biometric: false,

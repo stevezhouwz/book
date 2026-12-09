@@ -4,6 +4,62 @@ const SUPABASE_URL = 'https://itsgnloghnylcayrjkyu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_Ja6Fdf4K-LfJb4ZYwvBd9A_R6acqvKX';
 
 const SESSION_KEY = 'lumen.cloud.session';
+const GUARD_KEY = 'lumen.auth.guard';
+const MIN_AUTH_GAP_MS = 1500;
+const MAX_FAILS = 5;
+
+export interface CloudProfile {
+  nickname?: string;
+  avatar?: string;
+}
+
+interface AuthGuardState {
+  fails: number;
+  lockCount: number;
+  lockedUntil: number;
+  lastTryAt: number;
+}
+
+function readGuard(): AuthGuardState {
+  try {
+    const raw = localStorage.getItem(GUARD_KEY);
+    if (raw) return JSON.parse(raw) as AuthGuardState;
+  } catch {
+    // ignore storage errors
+  }
+  return { fails: 0, lockCount: 0, lockedUntil: 0, lastTryAt: 0 };
+}
+
+function writeGuard(g: AuthGuardState) {
+  try {
+    localStorage.setItem(GUARD_KEY, JSON.stringify(g));
+  } catch {
+    // ignore
+  }
+}
+
+/** 返回距离解除本地防暴破锁定的剩余秒数（0 表示未锁定） */
+export function getAuthLockRemaining(): number {
+  const g = readGuard();
+  const rem = Math.ceil((g.lockedUntil - Date.now()) / 1000);
+  return rem > 0 ? rem : 0;
+}
+
+function recordAuthFailure() {
+  const g = readGuard();
+  const fails = g.fails + 1;
+  if (fails >= MAX_FAILS) {
+    const lockCount = g.lockCount + 1;
+    const lockSec = Math.min(300, 60 * 2 ** (lockCount - 1));
+    writeGuard({ fails: 0, lockCount, lockedUntil: Date.now() + lockSec * 1000, lastTryAt: Date.now() });
+  } else {
+    writeGuard({ ...g, fails, lastTryAt: Date.now() });
+  }
+}
+
+function clearAuthFailures() {
+  writeGuard({ fails: 0, lockCount: 0, lockedUntil: 0, lastTryAt: Date.now() });
+}
 
 export interface CloudSession {
   accessToken: string;
@@ -40,7 +96,16 @@ function parseSession(json: Record<string, unknown>): CloudSession {
   };
 }
 
-async function authFetch(path: string, body: object) {
+async function authFetch(path: string, body: object, enforceGuard = false) {
+  if (enforceGuard) {
+    const rem = getAuthLockRemaining();
+    if (rem > 0) throw new Error(`尝试次数过多，请 ${rem} 秒后再试`);
+    const g = readGuard();
+    if (Date.now() - g.lastTryAt < MIN_AUTH_GAP_MS) {
+      throw new Error('操作过于频繁，请稍候再试');
+    }
+    writeGuard({ ...g, lastTryAt: Date.now() });
+  }
   const res = await fetch(`${SUPABASE_URL}/auth/v1${path}`, {
     method: 'POST',
     headers: {
@@ -51,18 +116,23 @@ async function authFetch(path: string, body: object) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (enforceGuard) recordAuthFailure();
     const msg = String(data?.msg || data?.error_description || data?.message || '请求失败');
+    if (res.status === 429 || /rate limit|over_request_rate_limit|too many/i.test(msg)) {
+      throw new Error('请求过于频繁，已触发安全保护，请稍后再试');
+    }
     if (/Invalid login credentials/i.test(msg)) throw new Error('邮箱或密码错误');
     if (/User already registered/i.test(msg)) throw new Error('该邮箱已注册，请直接登录');
     if (/Password should be at least/i.test(msg)) throw new Error('密码至少需要 6 位');
     if (/Email not confirmed/i.test(msg)) throw new Error('邮箱尚未验证，请先查收验证邮件');
     throw new Error(msg);
   }
+  if (enforceGuard) clearAuthFailures();
   return data as Record<string, unknown>;
 }
 
 export async function cloudSignUp(email: string, password: string): Promise<CloudSession> {
-  const data = await authFetch('/signup', { email, password });
+  const data = await authFetch('/signup', { email, password }, true);
   if (!data.access_token) throw new Error('注册成功，请查收邮箱验证后登录');
   const session = parseSession(data);
   saveSession(session);
@@ -70,7 +140,7 @@ export async function cloudSignUp(email: string, password: string): Promise<Clou
 }
 
 export async function cloudSignIn(email: string, password: string): Promise<CloudSession> {
-  const data = await authFetch('/token?grant_type=password', { email, password });
+  const data = await authFetch('/token?grant_type=password', { email, password }, true);
   const session = parseSession(data);
   saveSession(session);
   return session;
@@ -84,9 +154,14 @@ export async function refreshSession(session: CloudSession): Promise<CloudSessio
   return next;
 }
 
-export async function cloudUpload(session: CloudSession, payload: DataSet): Promise<{ session: CloudSession; updatedAt: string }> {
+export async function cloudUpload(
+  session: CloudSession,
+  payload: DataSet,
+  profile?: CloudProfile,
+): Promise<{ session: CloudSession; updatedAt: string }> {
   const s = await refreshSession(session);
   const updatedAt = new Date().toISOString();
+  const bodyPayload = profile ? { ...payload, profile } : payload;
   const res = await fetch(`${SUPABASE_URL}/rest/v1/ledger_backups?on_conflict=user_id`, {
     method: 'POST',
     headers: {
@@ -97,7 +172,7 @@ export async function cloudUpload(session: CloudSession, payload: DataSet): Prom
     },
     body: JSON.stringify({
       user_id: s.user.id,
-      payload,
+      payload: bodyPayload,
       updated_at: updatedAt,
     }),
   });
@@ -110,7 +185,7 @@ export async function cloudUpload(session: CloudSession, payload: DataSet): Prom
 
 export async function cloudDownload(
   session: CloudSession,
-): Promise<{ session: CloudSession; payload: DataSet | null; updatedAt: string | null }> {
+): Promise<{ session: CloudSession; payload: DataSet | null; profile: CloudProfile | null; updatedAt: string | null }> {
   const s = await refreshSession(session);
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/ledger_backups?user_id=eq.${encodeURIComponent(s.user.id)}&select=payload,updated_at`,
@@ -125,9 +200,10 @@ export async function cloudDownload(
     const err = await res.json().catch(() => ({}));
     throw new Error(err?.message || `云端读取失败 (${res.status})`);
   }
-  const rows = (await res.json()) as { payload?: DataSet; updated_at?: string }[];
-  if (!rows.length || !rows[0].payload) return { session: s, payload: null, updatedAt: null };
-  return { session: s, payload: rows[0].payload, updatedAt: rows[0].updated_at ?? null };
+  const rows = (await res.json()) as { payload?: DataSet & { profile?: CloudProfile }; updated_at?: string }[];
+  if (!rows.length || !rows[0].payload) return { session: s, payload: null, profile: null, updatedAt: null };
+  const { profile, ...dataOnly } = rows[0].payload;
+  return { session: s, payload: dataOnly, profile: profile ?? null, updatedAt: rows[0].updated_at ?? null };
 }
 
 /** 合并本地与云端数据（按 id 去重，同 id 以云端为准或保留较新） */

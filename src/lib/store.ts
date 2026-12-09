@@ -239,10 +239,11 @@ export const useApp = create<AppState>((set, get) => {
     async syncNow(mode) {
       const s = get().cloudSession;
       if (!s) throw new Error('请先登录账号');
+      const curProfile = () => ({ nickname: get().settings.nickname, avatar: get().settings.avatar });
       set({ syncing: true });
       try {
         if (mode === 'upload') {
-          const res = await cloudUpload(s, get().data);
+          const res = await cloudUpload(s, get().data, curProfile());
           localStorage.setItem('lumen.cloud.lastSync', res.updatedAt);
           set({ cloudSession: res.session, lastSyncAt: res.updatedAt });
         } else {
@@ -250,7 +251,7 @@ export const useApp = create<AppState>((set, get) => {
           set({ cloudSession: res.session });
           if (!res.payload) {
             if (mode === 'merge') {
-              const up = await cloudUpload(res.session, get().data);
+              const up = await cloudUpload(res.session, get().data, curProfile());
               localStorage.setItem('lumen.cloud.lastSync', up.updatedAt);
               set({ cloudSession: up.session, lastSyncAt: up.updatedAt });
             }
@@ -259,8 +260,24 @@ export const useApp = create<AppState>((set, get) => {
           const nextData = mode === 'merge' ? mergeDataSets(get().data, res.payload) : res.payload;
           await storage?.replaceAll(nextData);
           set({ data: nextData });
+          if (res.profile) {
+            const cur = get().settings;
+            const nextNick =
+              mode === 'download' || cur.nickname === DEFAULT_SETTINGS.nickname
+                ? res.profile.nickname || cur.nickname
+                : cur.nickname;
+            const nextAvatar =
+              mode === 'download' || cur.avatar === DEFAULT_SETTINGS.avatar
+                ? res.profile.avatar || cur.avatar
+                : cur.avatar;
+            if (nextNick !== cur.nickname || nextAvatar !== cur.avatar) {
+              set((st) => ({ settings: { ...st.settings, nickname: nextNick, avatar: nextAvatar } }));
+              write(storage?.setSetting('nickname', JSON.stringify(nextNick)));
+              write(storage?.setSetting('avatar', JSON.stringify(nextAvatar)));
+            }
+          }
           if (mode === 'merge') {
-            const up = await cloudUpload(res.session, nextData);
+            const up = await cloudUpload(res.session, nextData, curProfile());
             localStorage.setItem('lumen.cloud.lastSync', up.updatedAt);
             set({ cloudSession: up.session, lastSyncAt: up.updatedAt });
           } else {
@@ -369,6 +386,7 @@ export const useApp = create<AppState>((set, get) => {
     updateSettings(p) {
       set((s) => ({ settings: { ...s.settings, ...p } }));
       for (const [k, v] of Object.entries(p)) write(storage?.setSetting(k, JSON.stringify(v)));
+      if ('nickname' in p || 'avatar' in p) scheduleSync();
     },
     async replaceAll(data) {
       await storage?.replaceAll(data);

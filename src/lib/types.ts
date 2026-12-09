@@ -82,6 +82,8 @@ export interface Settings {
   /** 液态玻璃不透明度 0.30 ~ 0.92 */
   glassOpacity: number;
   currentLedgerId: string;
+  nickname: string;
+  avatar: string;
   lockEnabled: boolean;
   patternHash: string;
   biometric: boolean;

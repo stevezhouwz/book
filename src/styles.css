@@ -3718,3 +3718,105 @@ button:disabled {
     -webkit-backdrop-filter: none !important;
   }
 }
+
+/* ========= 头像与个人资料编辑 ========= */
+.avatar-img,
+.avatar-preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  object-fit: cover;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+.profile-editor {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.profile-edit-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.avatar-pick-btn {
+  position: relative;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.avatar-cam {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--surface-solid);
+}
+.profile-nick-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.profile-nick-label {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.profile-nick-row input {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.avatar-presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.avatar-preset-opt {
+  padding: 2px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  transition: transform 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+.avatar-preset-opt.active {
+  border-color: var(--accent);
+  transform: scale(1.06);
+}
+.avatar-upload-pill {
+  margin-left: auto;
+  padding: 6px 11px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--fill);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.security-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}

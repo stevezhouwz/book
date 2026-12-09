@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useApp } from '../lib/store';
 import { Group, Row } from '../components/ui';
-import { Logo } from '../components/Logo';
+import { Avatar } from '../components/Avatar';
 import { LedgerSheet } from '../components/LedgerSheet';
 import { CloudSheet } from '../components/CloudSheet';
 
@@ -30,17 +30,17 @@ export function Me() {
       </header>
 
       <button className="profile card tappable" onClick={() => setCloudOpen(true)}>
-        <Logo size={58} />
+        <Avatar avatar={settings.avatar} nickname={settings.nickname} size={58} />
         <div className="profile-main">
-          <div className="profile-name">{cloudSession ? cloudSession.user.email : '点击登录 / 注册'}</div>
+          <div className="profile-name">{settings.nickname || '流光记账用户'}</div>
           <div className="profile-sub">
             {cloudSession
               ? syncing
-                ? '正在同步云端数据…'
+                ? `${cloudSession.user.email} · 正在同步…`
                 : lastSyncAt
-                  ? `云同步已开启 · ${dayjs(lastSyncAt).format('HH:mm')} 已同步`
-                  : '云同步已开启 · 自动备份'
-              : '登录后可多设备同步你的全部账单'}
+                  ? `${cloudSession.user.email} · ${dayjs(lastSyncAt).format('HH:mm')} 已同步`
+                  : `${cloudSession.user.email} · 已开启云同步`
+              : '点击编辑资料或登录开启多端云同步'}
           </div>
         </div>
         {!cloudSession ? <span className="btn btn-primary btn-sm">登录</span> : <ChevronRight size={18} className="row-chev" />}
