@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "流光记账",
+  "productName": "LumenLedger",
   "version": "1.0.0",
   "identifier": "com.lumen.ledger",
   "build": {

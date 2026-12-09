@@ -30,20 +30,15 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      - name: Cache Rust dependencies
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK & Build-Tools
+      - name: Configure pre-installed Android SDK & NDK
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> $GITHUB_ENV
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          NDK="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$SDK"/ndk/* | sort -V | tail -n 1)}"
+          echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
+          echo "NDK_HOME=$NDK" >> $GITHUB_ENV
+          echo "SDK=$SDK"
+          echo "NDK=$NDK"
 
       - name: Install frontend dependencies & generate icons
         run: |
@@ -53,6 +48,10 @@ jobs:
       - name: Initialize & build Android APK
         run: |
           npx tauri android init --ci
+          STRINGS="src-tauri/gen/android/app/src/main/res/values/strings.xml"
+          if [ -f "$STRINGS" ]; then
+            sed -i 's/<string name="app_name">[^<]*<\/string>/<string name="app_name">流光记账<\/string>/' "$STRINGS"
+          fi
           npx tauri android build --apk --target aarch64
 
       - name: Sign APK for direct installation
@@ -66,7 +65,7 @@ jobs:
             -alias lumen \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=LumenLedger, OU=Dev, O=Lumen, L=CN, S=CN, C=CN"
-          BUILD_TOOLS="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks test.keystore \
@@ -100,21 +99,18 @@ jobs:
         with:
           targets: aarch64-apple-ios
 
-      - name: Cache Rust dependencies
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
       - name: Install frontend dependencies & generate icons
         run: |
           npm ci
           npx tauri icon app-icon.png
 
-      - name: Initialize iOS project & add Face ID description
+      - name: Initialize iOS project & configure Info.plist
         run: |
           npx tauri ios init --ci
           PLIST=$(find src-tauri/gen/apple -name "Info.plist" -path "*_iOS/*" | head -n 1)
           if [ -n "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 流光记账" "$PLIST" 2>/dev/null || \
+              /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 流光记账" "$PLIST"
             /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 使用面容 ID 解锁流光记账" "$PLIST" 2>/dev/null || true
           fi
 
@@ -122,12 +118,16 @@ jobs:
         run: |
           npm run build
           XCODEPROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n 1)
-          SCHEME=$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{f=1;next} f && NF{print $1; exit}')
-          echo "Building project=$XCODEPROJ scheme=$SCHEME"
+          echo "=== xcodebuild -list ==="
+          xcodebuild -list -project "$XCODEPROJ"
+          SCHEME=$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{f=1;next} f && NF{gsub(/^[ \t]+/, ""); print; exit}')
+          CONFIG=$(xcodebuild -list -project "$XCODEPROJ" | awk '/Build Configurations:/{f=1;next} /^$/{f=0} f && tolower($1)=="release"{print $1; exit}')
+          CONFIG="${CONFIG:-release}"
+          echo "Building project=$XCODEPROJ scheme=$SCHEME config=$CONFIG"
           xcodebuild \
             -project "$XCODEPROJ" \
             -scheme "$SCHEME" \
-            -configuration release \
+            -configuration "$CONFIG" \
             -sdk iphoneos \
             -derivedDataPath build/ios \
             CODE_SIGNING_ALLOWED=NO \
@@ -135,6 +135,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
           APP_PATH=$(find build/ios/Build/Products -name "*.app" | head -n 1)
+          echo "Found APP: $APP_PATH"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -r -q LumenLedger-iOS-unsigned.ipa Payload
