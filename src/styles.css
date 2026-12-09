@@ -1286,6 +1286,7 @@ button:disabled {
 .tx-swipe {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
 }
 .tx-swipe + .tx-swipe {
   border-top: 1px solid var(--line);
@@ -1296,6 +1297,7 @@ button:disabled {
   right: 0;
   bottom: 0;
   width: 120px;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
@@ -1321,7 +1323,7 @@ button:disabled {
 }
 .tx {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   background: transparent;
   display: flex;
   align-items: center;
@@ -1332,6 +1334,7 @@ button:disabled {
 }
 .tx-swipe.swiped .tx {
   background: var(--surface-opaque);
+  will-change: transform;
 }
 .tx.dragging {
   transition: none;
@@ -1987,6 +1990,10 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.page-body > *,
+.screen-inner > * {
+  flex-shrink: 0;
 }
 .page-tip {
   margin: 0;
@@ -3538,12 +3545,19 @@ button:disabled {
 }
 .sum-row {
   display: grid;
-  grid-template-columns: 1.1fr 1fr 1fr 1fr;
+  grid-template-columns: 0.72fr 1fr 1fr 1fr;
   gap: 6px;
   padding: 9px 4px;
   border-bottom: 1px solid var(--line);
   text-align: right;
   align-items: center;
+  font-size: 12.5px;
+}
+.sum-row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sum-row > span:first-child {
   text-align: left;

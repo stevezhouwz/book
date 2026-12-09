@@ -529,14 +529,17 @@ export function Stats() {
             <span className="num">{compact(income)}</span>
             <span className={cls('num', balance >= 0 ? 'income' : 'neg')}>{balance < 0 ? '-' : ''}{compact(balance)}</span>
           </div>
-          {nonEmptyRows.map((b, i) => (
-            <div key={i} className="sum-row">
-              <span>{b.label}</span>
-              <span className="num">{fmt(b.expense)}</span>
-              <span className="num">{fmt(b.income)}</span>
-              <span className={cls('num', b.balance >= 0 ? 'income' : 'neg')}>{fmt(b.balance)}</span>
-            </div>
-          ))}
+          {nonEmptyRows.map((b, i) => {
+            const cell = (v: number) => (Math.abs(v) >= 1e7 ? (v < 0 ? '-' : '') + compact(v) : fmt(v));
+            return (
+              <div key={i} className="sum-row">
+                <span>{b.label}</span>
+                <span className="num">{cell(b.expense)}</span>
+                <span className="num">{cell(b.income)}</span>
+                <span className={cls('num', b.balance >= 0 ? 'income' : 'neg')}>{cell(b.balance)}</span>
+              </div>
+            );
+          })}
         </div>
       </section>
 
