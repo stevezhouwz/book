@@ -73,31 +73,54 @@ function useAutoLock() {
 function useKeyboardAvoid() {
   useEffect(() => {
     const vv = window.visualViewport;
+    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const getKb = () => (vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0);
+
     const sync = () => {
-      if (!vv) return;
-      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const kb = getKb();
       document.documentElement.style.setProperty('--kb', `${kb}px`);
+      if (kb > 80) {
+        document.documentElement.style.setProperty('--kb-fallback', '0px');
+      }
     };
+
     const onFocusIn = (e: FocusEvent) => {
       const el = e.target as HTMLElement | null;
       if (!el || !el.matches('input, textarea')) return;
+      const inSheet = !!el.closest('.sheet');
+      clearTimeout(fallbackTimer);
       setTimeout(() => {
         sync();
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 150);
-      setTimeout(() => {
+      }, 120);
+      fallbackTimer = setTimeout(() => {
         sync();
+        if (inSheet && isTouch && getKb() <= 80) {
+          document.documentElement.style.setProperty('--kb-fallback', '38vh');
+        }
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 360);
+      }, 280);
     };
+
     const onFocusOut = () => {
-      setTimeout(sync, 120);
+      clearTimeout(fallbackTimer);
+      setTimeout(() => {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || !active.matches('input, textarea')) {
+          document.documentElement.style.setProperty('--kb-fallback', '0px');
+          sync();
+        }
+      }, 120);
     };
+
     vv?.addEventListener('resize', sync);
     vv?.addEventListener('scroll', sync);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     return () => {
+      clearTimeout(fallbackTimer);
       vv?.removeEventListener('resize', sync);
       vv?.removeEventListener('scroll', sync);
       document.removeEventListener('focusin', onFocusIn);

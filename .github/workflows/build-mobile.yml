@@ -2,7 +2,7 @@ name: Build Android & iOS
 
 on:
   push:
-    branches: [main, master]
+    tags: ['v*']
   workflow_dispatch:
 
 jobs:
