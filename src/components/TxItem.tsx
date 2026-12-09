@@ -105,21 +105,25 @@ export function TxItem({ tx, onClick }: { tx: Transaction; onClick?: () => void 
     }
   };
 
+  const swiped = offset < -2 || dragging;
+
   return (
-    <div className="tx-swipe">
-      <div className="tx-actions" aria-hidden={offset === 0}>
-        <button className="tx-act tx-act-dup" onClick={handleDuplicate} aria-label="再记一笔">
-          <Copy size={16} />
-          <span>再记</span>
-        </button>
-        <button className="tx-act tx-act-del" onClick={handleDelete} aria-label="删除">
-          <Trash2 size={16} />
-          <span>删除</span>
-        </button>
-      </div>
+    <div className={cls('tx-swipe', swiped && 'swiped')}>
+      {swiped && (
+        <div className="tx-actions">
+          <button className="tx-act tx-act-dup" onClick={handleDuplicate} aria-label="再记一笔">
+            <Copy size={16} />
+            <span>再记</span>
+          </button>
+          <button className="tx-act tx-act-del" onClick={handleDelete} aria-label="删除">
+            <Trash2 size={16} />
+            <span>删除</span>
+          </button>
+        </div>
+      )}
       <div
         className={cls('tx', dragging && 'dragging')}
-        style={{ transform: `translateX(${offset}px)` }}
+        style={offset !== 0 ? { transform: `translateX(${offset}px)` } : undefined}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}

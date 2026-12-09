@@ -5,6 +5,7 @@
   /* 内容层与液态玻璃层随 --glass-alpha 实时联动 */
   --surface: rgba(255, 255, 255, calc(var(--glass-alpha) + 0.18));
   --surface-solid: rgba(250, 252, 255, calc(var(--glass-alpha) + 0.24));
+  --surface-opaque: #ffffff;
   --surface-strong: rgba(255, 255, 255, var(--glass-alpha));
   --glass-chrome: rgba(255, 255, 255, calc(var(--glass-alpha) * 0.88));
   --fill: rgba(15, 23, 42, 0.055);
@@ -47,6 +48,7 @@
   --bg: #0f172a;
   --surface: rgba(25, 33, 52, calc(var(--glass-alpha) + 0.16));
   --surface-solid: rgba(20, 28, 46, calc(var(--glass-alpha) + 0.22));
+  --surface-opaque: #182135;
   --surface-strong: rgba(25, 35, 56, var(--glass-alpha));
   --glass-chrome: rgba(25, 35, 56, calc(var(--glass-alpha) * 0.9));
   --fill: rgba(255, 255, 255, 0.08);
@@ -701,10 +703,12 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 .bento-budget-text {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
 }
 .bento-budget-text small {
@@ -712,8 +716,9 @@ button:disabled {
   color: var(--muted);
 }
 .bento-val {
-  font-size: 15.5px;
+  font-size: clamp(13px, 3.6vw, 15.5px);
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .bento-cta,
 .bento-rate {
@@ -1292,13 +1297,16 @@ button:disabled {
 .tx {
   position: relative;
   z-index: 1;
-  background: var(--surface-solid);
+  background: transparent;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
   transition: transform 0.24s var(--ease), background 0.14s;
   cursor: pointer;
+}
+.tx-swipe.swiped .tx {
+  background: var(--surface-opaque);
 }
 .tx.dragging {
   transition: none;

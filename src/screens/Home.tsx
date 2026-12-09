@@ -3,7 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Search, Target, TrendingUp, X }
 import dayjs from 'dayjs';
 import { useApp } from '../lib/store';
 import { budgetStatus, groupByDay, totals } from '../lib/stats';
-import { cls, dayLabel, fmt, thisMonth } from '../lib/utils';
+import { cls, compact, dayLabel, fmt, thisMonth } from '../lib/utils';
 import { TxItem, useLookups } from '../components/TxItem';
 import { Empty, Segmented } from '../components/ui';
 import { Amount } from '../components/Amount';
@@ -208,7 +208,18 @@ export function Home() {
                   </Donut>
                   <div className="bento-budget-text">
                     <small>{budget.spent > budget.amount ? '已超支' : '剩余可用'}</small>
-                    <Amount cents={Math.abs(budget.amount - budget.spent)} currency={cur} className={cls('bento-val', budgetRatio > 1 && 'neg')} />
+                    {Math.abs(budget.amount - budget.spent) >= 1e10 ? (
+                      <span className={cls('bento-val num', budgetRatio > 1 && 'neg')}>
+                        {cur}
+                        {compact(Math.abs(budget.amount - budget.spent))}
+                      </span>
+                    ) : (
+                      <Amount
+                        cents={Math.abs(budget.amount - budget.spent)}
+                        currency={cur}
+                        className={cls('bento-val', budgetRatio > 1 && 'neg')}
+                      />
+                    )}
                   </div>
                 </div>
               ) : (
