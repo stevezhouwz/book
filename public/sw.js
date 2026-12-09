@@ -1,4 +1,4 @@
-const CACHE = 'lumen-ledger-pwa-v9';
+const CACHE = 'lumen-ledger-pwa-v10';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

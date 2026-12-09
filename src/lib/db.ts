@@ -92,7 +92,7 @@ class SqliteStorage implements Storage {
   async replaceAll(data: DataSet) {
     for (const t of TABLES) {
       await this.db.execute(`DELETE FROM ${t}`);
-      if (data[t].length) await this.putMany(t, data[t]);
+      if (data[t]?.length) await this.putMany(t, data[t]);
     }
   }
 }
@@ -105,7 +105,11 @@ class WebStorage implements Storage {
   constructor() {
     try {
       const raw = localStorage.getItem(this.key);
-      this.state = raw ? JSON.parse(raw) : { data: emptyData(), settings: {} };
+      const parsed = raw ? JSON.parse(raw) : null;
+      this.state = {
+        data: { ...emptyData(), ...(parsed?.data ?? {}) },
+        settings: parsed?.settings ?? {},
+      };
     } catch {
       this.state = { data: emptyData(), settings: {} };
     }
@@ -124,7 +128,7 @@ class WebStorage implements Storage {
   }
 
   async putMany(table: Table, rows: object[]) {
-    const list = this.state.data[table] as { id: string }[];
+    const list = (this.state.data[table] ??= []) as { id: string }[];
     for (const r of rows as { id: string }[]) {
       const i = list.findIndex((x) => x.id === r.id);
       if (i >= 0) list[i] = { ...r };
@@ -134,7 +138,8 @@ class WebStorage implements Storage {
   }
 
   async remove(table: Table, id: string) {
-    this.state.data[table] = (this.state.data[table] as { id: string }[]).filter((x) => x.id !== id) as never;
+    const list = (this.state.data[table] ??= []) as { id: string }[];
+    this.state.data[table] = list.filter((x) => x.id !== id) as never;
     this.flush();
   }
 
