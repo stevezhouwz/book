@@ -1887,14 +1887,66 @@ button:disabled {
 
 /* ========= 我的页 ========= */
 .profile {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 18px;
+  text-align: left;
+  transition: transform 0.16s var(--spring);
+}
+.profile.tappable:active {
+  transform: scale(0.98);
+}
+.profile-main {
+  flex: 1;
+  min-width: 0;
 }
 .profile-name {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cloud-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.cloud-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cloud-info {
+  flex: 1;
+  min-width: 0;
+}
+.cloud-info b {
+  display: block;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cloud-info span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.cloud-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .profile-sub {
   font-size: 13px;

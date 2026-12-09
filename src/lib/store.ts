@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, defaultAccounts, defaultCategories, defaultLedgers } 
 import { runRecurring } from './recurring';
 import { budgetStatus } from './stats';
 import { fmt, today } from './utils';
+import { cloudDownload, cloudUpload, loadSession, mergeDataSets, saveSession, type CloudSession } from './cloud';
 
 export type Tab = 'home' | 'stats' | 'assets' | 'me';
 export type RouteName = 'budget' | 'recurring' | 'categories' | 'security' | 'data' | 'appearance' | 'account';
@@ -36,6 +37,7 @@ const EMPTY: DataSet = { ledgers: [], accounts: [], categories: [], transactions
 let storage: Storage | null = null;
 let routeKey = 1;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let syncTimer: ReturnType<typeof setTimeout> | undefined;
 
 function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   const i = list.findIndex((x) => x.id === item.id);
@@ -56,6 +58,9 @@ interface AppState {
   toastMsg: Toast | null;
   confirmReq: ConfirmReq | null;
   locked: boolean;
+  cloudSession: CloudSession | null;
+  syncing: boolean;
+  lastSyncAt: string;
 
   init(): Promise<void>;
   setTab(t: Tab): void;
@@ -66,6 +71,8 @@ interface AppState {
   toast(msg: string, kind?: Toast['kind']): void;
   confirm(opts: Omit<ConfirmReq, 'resolve'>): Promise<boolean>;
   setLocked(v: boolean): void;
+  setCloudSession(s: CloudSession | null): void;
+  syncNow(mode: 'upload' | 'download' | 'merge'): Promise<void>;
 
   saveLedger(l: Ledger): void;
   deleteLedger(id: string): boolean;
@@ -92,8 +99,22 @@ export const useApp = create<AppState>((set, get) => {
       console.error(e);
       get().toast('保存失败：' + String(e?.message ?? e), 'error');
     });
-  const put = (t: Table, row: object) => write(storage?.put(t, row));
-  const del = (t: Table, id: string) => write(storage?.remove(t, id));
+  const scheduleSync = () => {
+    const s = get().cloudSession;
+    if (!s) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      get().syncNow('upload').catch(() => {});
+    }, 1500);
+  };
+  const put = (t: Table, row: object) => {
+    write(storage?.put(t, row));
+    scheduleSync();
+  };
+  const del = (t: Table, id: string) => {
+    write(storage?.remove(t, id));
+    scheduleSync();
+  };
   const patch = (fn: (d: DataSet) => Partial<DataSet>) => set((s) => ({ data: { ...s.data, ...fn(s.data) } }));
 
   const budgetAlert = (tx: Transaction) => {
@@ -123,6 +144,9 @@ export const useApp = create<AppState>((set, get) => {
     toastMsg: null,
     confirmReq: null,
     locked: false,
+    cloudSession: loadSession(),
+    syncing: false,
+    lastSyncAt: localStorage.getItem('lumen.cloud.lastSync') || '',
 
     async init() {
       try {
@@ -204,6 +228,51 @@ export const useApp = create<AppState>((set, get) => {
         }),
       ),
     setLocked: (locked) => set({ locked }),
+    setCloudSession(cloudSession) {
+      saveSession(cloudSession);
+      set({ cloudSession });
+      if (!cloudSession) {
+        localStorage.removeItem('lumen.cloud.lastSync');
+        set({ lastSyncAt: '' });
+      }
+    },
+    async syncNow(mode) {
+      const s = get().cloudSession;
+      if (!s) throw new Error('请先登录账号');
+      set({ syncing: true });
+      try {
+        if (mode === 'upload') {
+          const res = await cloudUpload(s, get().data);
+          localStorage.setItem('lumen.cloud.lastSync', res.updatedAt);
+          set({ cloudSession: res.session, lastSyncAt: res.updatedAt });
+        } else {
+          const res = await cloudDownload(s);
+          set({ cloudSession: res.session });
+          if (!res.payload) {
+            if (mode === 'merge') {
+              const up = await cloudUpload(res.session, get().data);
+              localStorage.setItem('lumen.cloud.lastSync', up.updatedAt);
+              set({ cloudSession: up.session, lastSyncAt: up.updatedAt });
+            }
+            return;
+          }
+          const nextData = mode === 'merge' ? mergeDataSets(get().data, res.payload) : res.payload;
+          await storage?.replaceAll(nextData);
+          set({ data: nextData });
+          if (mode === 'merge') {
+            const up = await cloudUpload(res.session, nextData);
+            localStorage.setItem('lumen.cloud.lastSync', up.updatedAt);
+            set({ cloudSession: up.session, lastSyncAt: up.updatedAt });
+          } else {
+            const ts = res.updatedAt || new Date().toISOString();
+            localStorage.setItem('lumen.cloud.lastSync', ts);
+            set({ lastSyncAt: ts });
+          }
+        }
+      } finally {
+        set({ syncing: false });
+      }
+    },
 
     saveLedger(l) {
       patch((d) => ({ ledgers: upsert(d.ledgers, l) }));
@@ -304,6 +373,7 @@ export const useApp = create<AppState>((set, get) => {
     async replaceAll(data) {
       await storage?.replaceAll(data);
       set({ data });
+      scheduleSync();
     },
     async appendData(p) {
       for (const t of Object.keys(p) as Table[]) {
@@ -320,6 +390,7 @@ export const useApp = create<AppState>((set, get) => {
         }
         return out;
       });
+      scheduleSync();
     },
   };
 });

@@ -1,15 +1,22 @@
 import { useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import dayjs from 'dayjs';
 import { useApp } from '../lib/store';
 import { Group, Row } from '../components/ui';
 import { Logo } from '../components/Logo';
 import { LedgerSheet } from '../components/LedgerSheet';
+import { CloudSheet } from '../components/CloudSheet';
 
 export function Me() {
   const data = useApp((s) => s.data);
   const settings = useApp((s) => s.settings);
+  const cloudSession = useApp((s) => s.cloudSession);
+  const syncing = useApp((s) => s.syncing);
+  const lastSyncAt = useApp((s) => s.lastSyncAt);
   const push = useApp((s) => s.push);
   const toast = useApp((s) => s.toast);
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [cloudOpen, setCloudOpen] = useState(false);
 
   const curLedger = data.ledgers.find((l) => l.id === (settings.currentLedgerId || 'default')) ?? data.ledgers[0];
 
@@ -22,13 +29,22 @@ export function Me() {
         <h1>我的</h1>
       </header>
 
-      <section className="profile card">
+      <button className="profile card tappable" onClick={() => setCloudOpen(true)}>
         <Logo size={58} />
         <div className="profile-main">
-          <div className="profile-name">流光记账</div>
-          <div className="profile-sub">让每一笔花销都清晰可见</div>
+          <div className="profile-name">{cloudSession ? cloudSession.user.email : '点击登录 / 注册'}</div>
+          <div className="profile-sub">
+            {cloudSession
+              ? syncing
+                ? '正在同步云端数据…'
+                : lastSyncAt
+                  ? `云同步已开启 · ${dayjs(lastSyncAt).format('HH:mm')} 已同步`
+                  : '云同步已开启 · 自动备份'
+              : '登录后可多设备同步你的全部账单'}
+          </div>
         </div>
-      </section>
+        {!cloudSession ? <span className="btn btn-primary btn-sm">登录</span> : <ChevronRight size={18} className="row-chev" />}
+      </button>
       <section className="profile-stats card">
         <div>
           <b className="num">{days}</b>
@@ -70,8 +86,11 @@ export function Me() {
       <Group>
         <Row icon="info" color="#787570" title="关于" value="v1.0.0" onClick={() => toast('流光记账 v1.0.0 · 数据仅保存在本机', 'info')} />
       </Group>
-      <p className="foot-note">所有数据均加密存储于本地设备，不会上传任何服务器</p>
+      <p className="foot-note">
+        {cloudSession ? '数据已加密保存于本机并自动同步至云端账号' : '未登录时数据仅保存在本机，登录后可多设备同步'}
+      </p>
       <LedgerSheet open={ledgerOpen} onClose={() => setLedgerOpen(false)} />
+      <CloudSheet open={cloudOpen} onClose={() => setCloudOpen(false)} />
     </div>
   );
 }
