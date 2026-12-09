@@ -76,19 +76,34 @@ function useKeyboardAvoid() {
     const sync = () => {
       if (!vv) return;
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-      document.documentElement.style.setProperty('--kb', `${kb}px`);
+      const root = document.documentElement.style;
+      root.setProperty('--kb', `${kb}px`);
+      root.setProperty('--vv-h', `${Math.round(vv.height)}px`);
+      root.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`);
+    };
+    const resetScroll = () => {
+      if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+      document.documentElement.scrollLeft = 0;
+      document.documentElement.scrollTop = 0;
     };
     const onFocusIn = (e: FocusEvent) => {
       const el = e.target as HTMLElement | null;
       if (!el || !el.matches('input, textarea')) return;
       setTimeout(() => {
         sync();
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
       }, 160);
     };
     const onFocusOut = () => {
-      setTimeout(sync, 120);
+      setTimeout(() => {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || !active.matches('input, textarea')) {
+          resetScroll();
+        }
+        sync();
+      }, 140);
     };
+    sync();
     vv?.addEventListener('resize', sync);
     vv?.addEventListener('scroll', sync);
     document.addEventListener('focusin', onFocusIn);

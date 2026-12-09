@@ -551,7 +551,8 @@ button:disabled {
 }
 .search-bar input {
   flex: 1;
-  font-size: 14.5px;
+  min-width: 0;
+  font-size: 16px;
 }
 .search-clear {
   width: 24px;
@@ -750,7 +751,7 @@ button:disabled {
 }
 
 .hero-amount-lg {
-  font-size: 40px;
+  font-size: clamp(28px, 8.5vw, 40px);
   font-weight: 800;
   margin: 4px 0 10px;
 }
@@ -1545,7 +1546,12 @@ button:disabled {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+.stat-head-main {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 .save-badge {
   background: var(--fill);
@@ -1554,6 +1560,7 @@ button:disabled {
   padding: 8px 13px;
   text-align: right;
   flex-shrink: 0;
+  max-width: 100%;
 }
 .save-badge span {
   display: block;
@@ -1570,9 +1577,11 @@ button:disabled {
   color: var(--muted);
 }
 .stat-total {
-  font-size: 32px;
+  font-size: clamp(22px, 6.4vw, 32px);
   font-weight: 700;
   margin: 4px 0 12px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .stat-total .amt-dec {
   font-size: 0.62em;
@@ -2030,13 +2039,15 @@ button:disabled {
 /* ========= Liquid Glass 底部弹窗 Sheet ========= */
 .sheet-root {
   position: fixed;
-  inset: 0;
+  top: var(--vv-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--vv-h, 100dvh);
   z-index: 60;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: var(--kb, 0px);
-  transition: padding-bottom 0.22s var(--ease);
+  transition: height 0.2s var(--ease), top 0.2s var(--ease);
 }
 .sheet-backdrop {
   position: absolute;
@@ -2051,7 +2062,7 @@ button:disabled {
   position: relative;
   width: 100%;
   max-width: 520px;
-  max-height: calc(92dvh - var(--kb, 0px));
+  max-height: 92%;
   overflow-x: hidden;
   background: var(--surface-solid);
   backdrop-filter: blur(44px) saturate(210%);
@@ -2293,7 +2304,7 @@ button:disabled {
   border-radius: 12px;
   background: var(--fill);
   border: 1px solid var(--border);
-  font-size: 13.5px;
+  font-size: 16px;
 }
 
 .keypad-tray {
@@ -2610,7 +2621,7 @@ button:disabled {
   border-radius: 13px;
   background: var(--fill);
   border: 1px solid var(--border);
-  font-size: 15px;
+  font-size: 16px;
 }
 .field > input:focus,
 .note-input:focus,

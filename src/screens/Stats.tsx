@@ -8,7 +8,7 @@ import { Sheet } from '../components/Sheet';
 import { TxItem, useLookups } from '../components/TxItem';
 import { CatIcon } from '../lib/icons';
 import { Amount } from '../components/Amount';
-import { compact, fmt } from '../lib/utils';
+import { cls, compact, fmt } from '../lib/utils';
 
 type Mode = 'month' | 'year';
 type Kind = 'expense' | 'income';
@@ -128,7 +128,7 @@ export function Stats() {
 
       <section className="card stat-card">
         <div className="stat-head-row">
-          <div>
+          <div className="stat-head-main">
             <div className="stat-label">总{label}</div>
             <div className="stat-total">
               <Amount cents={total} currency={cur} />
@@ -137,19 +137,21 @@ export function Stats() {
           {saveRate !== null && (
             <div className="save-badge">
               <span>储蓄率</span>
-              <b className="num">{saveRate}%</b>
+              <b className={cls('num', saveRate < 0 && 'neg')}>
+                {saveRate < -999 ? '<-999%' : `${saveRate}%`}
+              </b>
             </div>
           )}
         </div>
         <div className="stat-meta">
           <span>
-            {mode === 'month' ? '日均' : '月均'} <b className="num">{cur}{fmt(avg)}</b>
+            {mode === 'month' ? '日均' : '月均'} <b className="num"><Amount cents={avg} currency={cur} /></b>
           </span>
           <span>
             共 <b className="num">{list.length}</b> 笔
           </span>
           <span>
-            结余 <b className="num">{cur}{fmt(net)}</b>
+            结余 <b className={cls('num', net < 0 && 'neg')}><Amount cents={net} currency={cur} /></b>
           </span>
           {diff !== null && (
             <span className={diff > 0 ? (kind === 'expense' ? 'up-bad' : 'up-good') : kind === 'expense' ? 'up-good' : 'up-bad'}>
