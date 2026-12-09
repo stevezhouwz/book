@@ -13,6 +13,7 @@ export function parseJSON(text: string): DataSet {
   const d = o?.data ?? o;
   const arr = (k: string) => (Array.isArray(d?.[k]) ? d[k] : []);
   const out: DataSet = {
+    ledgers: arr('ledgers'),
     accounts: arr('accounts'),
     categories: arr('categories'),
     transactions: arr('transactions'),

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import dayjs from 'dayjs';
-import type { Account, Budget, Category, DataSet, Recurring, Settings, Transaction } from './types';
+import type { Account, Budget, Category, DataSet, Ledger, Recurring, Settings, Transaction } from './types';
 import { createStorage, type Storage, type Table } from './db';
-import { DEFAULT_SETTINGS, defaultAccounts, defaultCategories } from './defaults';
+import { DEFAULT_SETTINGS, defaultAccounts, defaultCategories, defaultLedgers } from './defaults';
 import { runRecurring } from './recurring';
 import { budgetStatus } from './stats';
 import { fmt, today } from './utils';
@@ -32,7 +32,7 @@ export interface EntryReq {
   preset?: Partial<Transaction>;
 }
 
-const EMPTY: DataSet = { accounts: [], categories: [], transactions: [], budgets: [], recurring: [] };
+const EMPTY: DataSet = { ledgers: [], accounts: [], categories: [], transactions: [], budgets: [], recurring: [] };
 let storage: Storage | null = null;
 let routeKey = 1;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -67,6 +67,9 @@ interface AppState {
   confirm(opts: Omit<ConfirmReq, 'resolve'>): Promise<boolean>;
   setLocked(v: boolean): void;
 
+  saveLedger(l: Ledger): void;
+  deleteLedger(id: string): boolean;
+  switchLedger(id: string): void;
   saveTx(tx: Transaction): void;
   deleteTx(id: string): void;
   saveAccount(a: Account): void;
@@ -125,6 +128,7 @@ export const useApp = create<AppState>((set, get) => {
       try {
         storage = await createStorage();
         const { data, settings: raw } = await storage.loadAll();
+        if (!data.ledgers) data.ledgers = [];
         if (raw.seeded !== '1') {
           if (!data.categories.length) {
             data.categories = defaultCategories();
@@ -135,6 +139,22 @@ export const useApp = create<AppState>((set, get) => {
             await storage.putMany('accounts', data.accounts);
           }
           await storage.setSetting('seeded', '1');
+        }
+        // 为老用户自动补齐默认账本与默认二级分类
+        if (!data.ledgers.length) {
+          data.ledgers = defaultLedgers();
+          await storage.putMany('ledgers', data.ledgers);
+        }
+        if (raw.subSeeded !== '1') {
+          const hasSubs = data.categories.some((c) => !!c.parentId);
+          if (!hasSubs) {
+            const defs = defaultCategories().filter((c) => !!c.parentId && data.categories.some((e) => e.id === c.parentId));
+            if (defs.length) {
+              data.categories.push(...defs);
+              await storage.putMany('categories', defs);
+            }
+          }
+          await storage.setSetting('subSeeded', '1');
         }
         const settings: Settings = { ...DEFAULT_SETTINGS };
         for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
@@ -185,6 +205,28 @@ export const useApp = create<AppState>((set, get) => {
       ),
     setLocked: (locked) => set({ locked }),
 
+    saveLedger(l) {
+      patch((d) => ({ ledgers: upsert(d.ledgers, l) }));
+      put('ledgers', l);
+    },
+    deleteLedger(id) {
+      if (id === 'default' || get().data.ledgers.length <= 1) {
+        get().toast('默认账本不可删除', 'warn');
+        return false;
+      }
+      const used = get().data.transactions.some((t) => (t.ledgerId || 'default') === id);
+      if (used) {
+        get().toast('该账本下已有账单，可选择「归档」', 'warn');
+        return false;
+      }
+      patch((d) => ({ ledgers: d.ledgers.filter((l) => l.id !== id) }));
+      del('ledgers', id);
+      if (get().settings.currentLedgerId === id) get().switchLedger('default');
+      return true;
+    },
+    switchLedger(id) {
+      get().updateSettings({ currentLedgerId: id });
+    },
     saveTx(tx) {
       patch((d) => ({ transactions: upsert(d.transactions, tx) }));
       put('transactions', tx);
@@ -214,8 +256,9 @@ export const useApp = create<AppState>((set, get) => {
     },
     deleteCategory(id) {
       const n = get().data.transactions.filter((t) => t.categoryId === id).length;
-      if (n) {
-        get().toast(`该分类下有 ${n} 笔记录，无法删除`, 'warn');
+      const hasKids = get().data.categories.some((c) => c.parentId === id);
+      if (n || hasKids) {
+        get().toast(hasKids ? '请先删除该分类下的子分类' : `该分类下有 ${n} 笔记录，无法删除`, 'warn');
         return false;
       }
       patch((d) => ({

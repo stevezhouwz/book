@@ -16,6 +16,16 @@ export interface Account {
   createdAt: number;
 }
 
+export interface Ledger {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  sort: number;
+  archived: number;
+  createdAt: number;
+}
+
 export interface Category {
   id: string;
   name: string;
@@ -23,6 +33,8 @@ export interface Category {
   icon: string;
   color: string;
   sort: number;
+  /** 二级分类所属的一级分类 ID */
+  parentId?: string | null;
 }
 
 export interface Transaction {
@@ -32,6 +44,8 @@ export interface Transaction {
   categoryId: string | null;
   accountId: string;
   toAccountId: string | null;
+  /** 所属账本 ID（缺省视为 'default'） */
+  ledgerId?: string | null;
   /** YYYY-MM-DD HH:mm */
   date: string;
   note: string;
@@ -67,6 +81,7 @@ export interface Settings {
   currency: string;
   /** 液态玻璃不透明度 0.30 ~ 0.92 */
   glassOpacity: number;
+  currentLedgerId: string;
   lockEnabled: boolean;
   patternHash: string;
   biometric: boolean;
@@ -75,6 +90,7 @@ export interface Settings {
 }
 
 export interface DataSet {
+  ledgers: Ledger[];
   accounts: Account[];
   categories: Category[];
   transactions: Transaction[];

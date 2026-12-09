@@ -1,13 +1,17 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp } from '../lib/store';
 import { Group, Row } from '../components/ui';
 import { Logo } from '../components/Logo';
+import { LedgerSheet } from '../components/LedgerSheet';
 
 export function Me() {
   const data = useApp((s) => s.data);
   const settings = useApp((s) => s.settings);
   const push = useApp((s) => s.push);
   const toast = useApp((s) => s.toast);
+  const [ledgerOpen, setLedgerOpen] = useState(false);
+
+  const curLedger = data.ledgers.find((l) => l.id === (settings.currentLedgerId || 'default')) ?? data.ledgers[0];
 
   const days = useMemo(() => new Set(data.transactions.map((t) => t.date.slice(0, 10))).size, [data.transactions]);
   const themeText = settings.theme === 'system' ? '跟随系统' : settings.theme === 'dark' ? '深色' : '浅色';
@@ -41,6 +45,7 @@ export function Me() {
       </section>
 
       <Group title="记账管理">
+        <Row icon="wallet" color="#2563EB" title="多账本管理" value={curLedger?.name ?? '默认账本'} onClick={() => setLedgerOpen(true)} />
         <Row icon="target" color="#C98A3D" title="预算管理" value={data.budgets.length ? `${data.budgets.length} 项` : '未设置'} onClick={() => push('budget')} />
         <Row icon="repeat" color="#2E7D62" title="周期记账" value={data.recurring.length ? `${data.recurring.filter((r) => r.enabled).length} 条生效` : ''} onClick={() => push('recurring')} />
         <Row icon="tags" color="#B85D74" title="分类管理" onClick={() => push('categories')} />
@@ -66,6 +71,7 @@ export function Me() {
         <Row icon="info" color="#787570" title="关于" value="v1.0.0" onClick={() => toast('流光记账 v1.0.0 · 数据仅保存在本机', 'info')} />
       </Group>
       <p className="foot-note">所有数据均加密存储于本地设备，不会上传任何服务器</p>
+      <LedgerSheet open={ledgerOpen} onClose={() => setLedgerOpen(false)} />
     </div>
   );
 }

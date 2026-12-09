@@ -1,210 +1,505 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useApp } from '../lib/store';
-import { Bars, Donut } from '../components/Charts';
+import { Bars, Donut, TrendLine } from '../components/Charts';
 import { Empty, Segmented } from '../components/ui';
 import { Sheet } from '../components/Sheet';
 import { TxItem, useLookups } from '../components/TxItem';
-import { CatIcon } from '../lib/icons';
 import { Amount } from '../components/Amount';
-import { cls, compact, fmt } from '../lib/utils';
+import { CatIcon } from '../lib/icons';
+import { WEEK, cls, compact, fmt } from '../lib/utils';
 
-type Mode = 'month' | 'year';
+type Period = 'week' | 'month' | 'year' | 'all';
 type Kind = 'expense' | 'income';
+type BarKind = 'expense' | 'income' | 'balance';
+type AssetKind = 'net' | 'assets' | 'debts';
 
 export function Stats() {
-  const txs = useApp((s) => s.data.transactions);
+  const data = useApp((s) => s.data);
   const cur = useApp((s) => s.settings.currency);
+  const currentLedgerId = useApp((s) => s.settings.currentLedgerId || 'default');
   const openEntry = useApp((s) => s.openEntry);
   const { cat } = useLookups();
 
-  const [mode, setMode] = useState<Mode>('month');
-  const [kind, setKind] = useState<Kind>('expense');
+  const [period, setPeriod] = useState<Period>('month');
   const [cursor, setCursor] = useState(dayjs());
-  const [sel, setSel] = useState<number | null>(null);
+  const [barKind, setBarKind] = useState<BarKind>('expense');
+  const [assetKind, setAssetKind] = useState<AssetKind>('net');
+  const [catKind, setCatKind] = useState<Kind>('expense');
+  const [catLevel, setCatLevel] = useState<'top' | 'sub'>('top');
+  const [selBar, setSelBar] = useState<number | null>(null);
+  const [selAsset, setSelAsset] = useState<number | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
 
-  const prefix = mode === 'month' ? cursor.format('YYYY-MM') : cursor.format('YYYY');
-  const prevPrefix = mode === 'month' ? cursor.subtract(1, 'month').format('YYYY-MM') : cursor.subtract(1, 'year').format('YYYY');
-
-  const periodTxs = useMemo(() => txs.filter((t) => t.date.startsWith(prefix)), [txs, prefix]);
-  const periodIncome = useMemo(() => periodTxs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0), [periodTxs]);
-  const periodExpense = useMemo(() => periodTxs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0), [periodTxs]);
-  const net = periodIncome - periodExpense;
-  const saveRate = periodIncome > 0 ? Math.round((net / periodIncome) * 100) : null;
-
-  const list = useMemo(() => periodTxs.filter((t) => t.type === kind), [periodTxs, kind]);
-  const total = list.reduce((s, t) => s + t.amount, 0);
-  const prevTotal = useMemo(
-    () => txs.filter((t) => t.type === kind && t.date.startsWith(prevPrefix)).reduce((s, t) => s + t.amount, 0),
-    [txs, kind, prevPrefix],
+  const ledgerTxs = useMemo(
+    () => data.transactions.filter((t) => (t.ledgerId || 'default') === currentLedgerId),
+    [data.transactions, currentLedgerId],
   );
 
-  const trend = useMemo(() => {
-    if (mode === 'month') {
-      const days = cursor.daysInMonth();
-      const arr = Array.from({ length: days }, (_, i) => ({ label: String(i + 1), value: 0 }));
-      list.forEach((t) => (arr[parseInt(t.date.slice(8, 10)) - 1].value += t.amount));
-      return arr;
+  // 计算当前周期起止日期（YYYY-MM-DD）及上个周期起止日期
+  const range = useMemo(() => {
+    if (period === 'week') {
+      const start = cursor.startOf('week');
+      const end = cursor.endOf('week');
+      const prevS = start.subtract(1, 'week');
+      const prevE = end.subtract(1, 'week');
+      return {
+        start: start.format('YYYY-MM-DD'),
+        end: end.format('YYYY-MM-DD'),
+        prevStart: prevS.format('YYYY-MM-DD'),
+        prevEnd: prevE.format('YYYY-MM-DD'),
+        title: `${start.format('YYYY年M月D日')} ~ ${end.format('M月D日')}`,
+        isCurrent: cursor.isSame(dayjs(), 'week'),
+      };
     }
-    const arr = Array.from({ length: 12 }, (_, i) => ({ label: `${i + 1}月`, value: 0 }));
-    list.forEach((t) => (arr[parseInt(t.date.slice(5, 7)) - 1].value += t.amount));
+    if (period === 'month') {
+      const start = cursor.startOf('month');
+      const end = cursor.endOf('month');
+      const prevS = start.subtract(1, 'month');
+      const prevE = prevS.endOf('month');
+      return {
+        start: start.format('YYYY-MM-DD'),
+        end: end.format('YYYY-MM-DD'),
+        prevStart: prevS.format('YYYY-MM-DD'),
+        prevEnd: prevE.format('YYYY-MM-DD'),
+        title: cursor.format('YYYY年M月'),
+        isCurrent: cursor.isSame(dayjs(), 'month'),
+      };
+    }
+    if (period === 'year') {
+      const start = cursor.startOf('year');
+      const end = cursor.endOf('year');
+      const prevS = start.subtract(1, 'year');
+      const prevE = prevS.endOf('year');
+      return {
+        start: start.format('YYYY-MM-DD'),
+        end: end.format('YYYY-MM-DD'),
+        prevStart: prevS.format('YYYY-MM-DD'),
+        prevEnd: prevE.format('YYYY-MM-DD'),
+        title: cursor.format('YYYY年'),
+        isCurrent: cursor.isSame(dayjs(), 'year'),
+      };
+    }
+    return {
+      start: '0000-01-01',
+      end: '9999-12-31',
+      prevStart: '',
+      prevEnd: '',
+      title: '全部时间',
+      isCurrent: true,
+    };
+  }, [period, cursor]);
+
+  const periodTxs = useMemo(
+    () =>
+      ledgerTxs.filter((t) => {
+        const d = t.date.slice(0, 10);
+        return d >= range.start && d <= range.end;
+      }),
+    [ledgerTxs, range],
+  );
+
+  const prevTxs = useMemo(() => {
+    if (!range.prevStart) return [];
+    return ledgerTxs.filter((t) => {
+      const d = t.date.slice(0, 10);
+      return d >= range.prevStart && d <= range.prevEnd;
+    });
+  }, [ledgerTxs, range]);
+
+  let expense = 0;
+  let income = 0;
+  for (const t of periodTxs) {
+    if (t.type === 'expense') expense += t.amount;
+    else if (t.type === 'income') income += t.amount;
+  }
+  const balance = income - expense;
+
+  const divisor = useMemo(() => {
+    if (period === 'week') return range.isCurrent ? dayjs().day() + 1 : 7;
+    if (period === 'month') return range.isCurrent ? dayjs().date() : cursor.daysInMonth();
+    if (period === 'year') return range.isCurrent ? dayjs().month() + 1 : 12;
+    const days = new Set(periodTxs.map((t) => t.date.slice(0, 10))).size;
+    return Math.max(days, 1);
+  }, [period, range.isCurrent, cursor, periodTxs]);
+
+  const avgExpense = Math.round(expense / Math.max(divisor, 1));
+
+  // 柱状图与汇总表时间桶
+  const buckets = useMemo(() => {
+    const map = new Map<string, { label: string; full: string; expense: number; income: number; balance: number }>();
+    const addKey = (k: string, label: string, full: string) => map.set(k, { label, full, expense: 0, income: 0, balance: 0 });
+
+    if (period === 'week') {
+      const s = dayjs(range.start);
+      for (let i = 0; i < 7; i++) {
+        const d = s.add(i, 'day');
+        addKey(d.format('YYYY-MM-DD'), WEEK[d.day()], d.format('M月D日'));
+      }
+      for (const t of periodTxs) {
+        const b = map.get(t.date.slice(0, 10));
+        if (!b) continue;
+        if (t.type === 'expense') b.expense += t.amount;
+        else if (t.type === 'income') b.income += t.amount;
+      }
+    } else if (period === 'month') {
+      const days = cursor.daysInMonth();
+      for (let i = 1; i <= days; i++) {
+        const k = `${cursor.format('YYYY-MM')}-${String(i).padStart(2, '0')}`;
+        addKey(k, String(i), `${cursor.month() + 1}月${i}日`);
+      }
+      for (const t of periodTxs) {
+        const b = map.get(t.date.slice(0, 10));
+        if (!b) continue;
+        if (t.type === 'expense') b.expense += t.amount;
+        else if (t.type === 'income') b.income += t.amount;
+      }
+    } else if (period === 'year') {
+      const y = cursor.format('YYYY');
+      for (let i = 1; i <= 12; i++) {
+        const k = `${y}-${String(i).padStart(2, '0')}`;
+        addKey(k, `${i}月`, `${y}年${i}月`);
+      }
+      for (const t of periodTxs) {
+        const b = map.get(t.date.slice(0, 7));
+        if (!b) continue;
+        if (t.type === 'expense') b.expense += t.amount;
+        else if (t.type === 'income') b.income += t.amount;
+      }
+    } else {
+      const years = [...new Set(periodTxs.map((t) => t.date.slice(0, 4)))].sort();
+      (years.length ? years : [dayjs().format('YYYY')]).forEach((y) => addKey(y, `${y}`, `${y}年`));
+      for (const t of periodTxs) {
+        const b = map.get(t.date.slice(0, 4));
+        if (!b) continue;
+        if (t.type === 'expense') b.expense += t.amount;
+        else if (t.type === 'income') b.income += t.amount;
+      }
+    }
+    const arr = [...map.values()];
+    arr.forEach((b) => (b.balance = b.income - b.expense));
     return arr;
-  }, [list, mode, cursor]);
+  }, [period, range.start, cursor, periodTxs]);
+
+  const barData = buckets.map((b) => ({
+    label: b.label,
+    value: barKind === 'expense' ? b.expense : barKind === 'income' ? b.income : b.balance,
+  }));
+  const barAvg = Math.round(barData.reduce((s, d) => s + Math.abs(d.value), 0) / Math.max(barData.length, 1));
+  const barColor =
+    barKind === 'expense' ? 'var(--bar-expense)' : barKind === 'income' ? 'var(--bar-income)' : 'var(--income)';
+
+  // 总资产历史趋势（基于全部账户初始余额 + 截止各时间桶的流水累计）
+  const assetPoints = useMemo(() => {
+    const baseBal = new Map<string, number>();
+    data.accounts.forEach((a) => baseBal.set(a.id, a.initBalance));
+
+    const keyOf = (date: string) =>
+      period === 'week' || period === 'month' ? date.slice(0, 10) : period === 'year' ? date.slice(0, 7) : date.slice(0, 4);
+
+    const bucketKeys =
+      period === 'week'
+        ? Array.from({ length: 7 }, (_, i) => dayjs(range.start).add(i, 'day').format('YYYY-MM-DD'))
+        : period === 'month'
+          ? Array.from({ length: cursor.daysInMonth() }, (_, i) => `${cursor.format('YYYY-MM')}-${String(i + 1).padStart(2, '0')}`)
+          : period === 'year'
+            ? Array.from({ length: 12 }, (_, i) => `${cursor.format('YYYY')}-${String(i + 1).padStart(2, '0')}`)
+            : buckets.map((b) => b.label);
+
+    const firstKey = bucketKeys[0] ?? '0000';
+    const sorted = [...data.transactions].sort((a, b) => (a.date < b.date ? -1 : 1));
+    let idx = 0;
+
+    const applyTx = (t: (typeof sorted)[0]) => {
+      if (t.type === 'expense') baseBal.set(t.accountId, (baseBal.get(t.accountId) ?? 0) - t.amount);
+      else if (t.type === 'income') baseBal.set(t.accountId, (baseBal.get(t.accountId) ?? 0) + t.amount);
+      else {
+        baseBal.set(t.accountId, (baseBal.get(t.accountId) ?? 0) - t.amount);
+        if (t.toAccountId) baseBal.set(t.toAccountId, (baseBal.get(t.toAccountId) ?? 0) + t.amount);
+      }
+    };
+
+    while (idx < sorted.length && keyOf(sorted[idx].date) < firstKey) {
+      applyTx(sorted[idx]);
+      idx++;
+    }
+
+    return bucketKeys.map((bk, i) => {
+      while (idx < sorted.length && keyOf(sorted[idx].date) <= bk) {
+        applyTx(sorted[idx]);
+        idx++;
+      }
+      let assets = 0;
+      let debts = 0;
+      baseBal.forEach((v) => {
+        if (v >= 0) assets += v;
+        else debts += -v;
+      });
+      return {
+        label: buckets[i]?.label ?? bk,
+        full: buckets[i]?.full ?? bk,
+        value: assetKind === 'net' ? assets - debts : assetKind === 'assets' ? assets : debts,
+      };
+    });
+  }, [data.accounts, data.transactions, period, range.start, cursor, buckets, assetKind]);
+
+  // 分类占比（支持一级分类聚合 / 二级分类细化 + 环比）
+  const catList = useMemo(() => periodTxs.filter((t) => t.type === catKind), [periodTxs, catKind]);
+  const catTotal = catList.reduce((s, t) => s + t.amount, 0);
+
+  const resolveKey = (cid: string | null) => {
+    const k = cid ?? '';
+    if (catLevel === 'sub') return k;
+    return cat.get(k)?.parentId || k;
+  };
+
+  const prevByCat = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of prevTxs) {
+      if (t.type !== catKind) continue;
+      const k = resolveKey(t.categoryId);
+      m.set(k, (m.get(k) || 0) + t.amount);
+    }
+    return m;
+  }, [prevTxs, catKind, catLevel, cat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byCat = useMemo(() => {
     const m = new Map<string, { id: string; value: number; count: number }>();
-    list.forEach((t) => {
-      const k = t.categoryId ?? '';
+    for (const t of catList) {
+      const k = resolveKey(t.categoryId);
       const v = m.get(k) ?? { id: k, value: 0, count: 0 };
       v.value += t.amount;
       v.count++;
       m.set(k, v);
-    });
+    }
     return [...m.values()].sort((a, b) => b.value - a.value);
-  }, [list]);
-
-  const isCurrent = mode === 'month' ? cursor.isSame(dayjs(), 'month') : cursor.isSame(dayjs(), 'year');
-  const divisor =
-    mode === 'month'
-      ? isCurrent ? dayjs().date() : cursor.daysInMonth()
-      : isCurrent ? dayjs().month() + 1 : 12;
-  const avg = divisor ? Math.round(total / divisor) : 0;
-  const diff = prevTotal ? (total - prevTotal) / prevTotal : null;
-  const color = kind === 'expense' ? 'var(--bar-expense)' : 'var(--bar-income)';
-  const label = kind === 'expense' ? '支出' : '收入';
-
-  const shift = (n: number) => {
-    setSel(null);
-    setCursor(cursor.add(n, mode));
-  };
+  }, [catList, catLevel, cat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const detailList = useMemo(
-    () => (detail === null ? [] : list.filter((t) => (t.categoryId ?? '') === detail).sort((a, b) => (a.date < b.date ? 1 : -1))),
-    [detail, list],
+    () =>
+      detail === null
+        ? []
+        : catList
+            .filter((t) => resolveKey(t.categoryId) === detail)
+            .sort((a, b) => (a.date < b.date ? 1 : -1)),
+    [detail, catList, catLevel, cat], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  const shift = (n: number) => {
+    if (period === 'all') return;
+    setSelBar(null);
+    setSelAsset(null);
+    setCursor(cursor.add(n, period));
+  };
+
+  const nonEmptyRows = buckets.filter((b) => b.expense > 0 || b.income > 0);
+  const labelEvery = period === 'month' ? 5 : 1;
+  const activeBarIdx = selBar ?? buckets.length - 1;
+  const activeAssetIdx = selAsset ?? assetPoints.length - 1;
+
+  const catDisplayName = (id: string) => {
+    const c = cat.get(id);
+    if (!c) return '未分类';
+    if (catLevel === 'sub' && c.parentId) {
+      const p = cat.get(c.parentId);
+      return p ? `${p.name}-${c.name}` : c.name;
+    }
+    return c.name;
+  };
 
   return (
     <div className="screen-inner">
       <header className="screen-head">
         <h1>统计</h1>
-        <Segmented
-          value={mode}
-          options={[
-            { value: 'month', label: '月' },
-            { value: 'year', label: '年' },
-          ]}
-          onChange={(m) => {
-            setMode(m);
-            setSel(null);
-          }}
-          className="seg-sm"
-        />
       </header>
 
-      <div className="period-bar">
-        <button className="icon-btn" onClick={() => shift(-1)} aria-label={mode === 'month' ? '上个月' : '上一年'}>
-          <ChevronLeft size={20} />
-        </button>
-        <span>{mode === 'month' ? cursor.format('YYYY年M月') : cursor.format('YYYY年')}</span>
-        <button className="icon-btn" onClick={() => shift(1)} disabled={isCurrent} aria-label={mode === 'month' ? '下个月' : '下一年'}>
-          <ChevronRight size={20} />
-        </button>
-      </div>
-
       <Segmented
-        value={kind}
+        value={period}
         options={[
-          { value: 'expense', label: '支出' },
-          { value: 'income', label: '收入' },
+          { value: 'week', label: '周' },
+          { value: 'month', label: '月' },
+          { value: 'year', label: '年' },
+          { value: 'all', label: '全部' },
         ]}
-        onChange={(k) => {
-          setKind(k);
-          setSel(null);
+        onChange={(p) => {
+          setPeriod(p);
+          setSelBar(null);
+          setSelAsset(null);
         }}
-        className={`seg-${kind}`}
       />
 
-      <section className="card stat-card">
-        <div className="stat-head-row">
-          <div className="stat-head-main">
-            <div className="stat-label">总{label}</div>
-            <div className="stat-total">
-              <Amount cents={total} currency={cur} animate />
-            </div>
+      {period !== 'all' && (
+        <div className="period-bar">
+          <button className="icon-btn glass sm-orb" onClick={() => shift(-1)} aria-label="上一周期">
+            <ChevronLeft size={18} />
+          </button>
+          <span className="num">{range.title}</span>
+          <button className="icon-btn glass sm-orb" onClick={() => shift(1)} disabled={range.isCurrent} aria-label="下一周期">
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      )}
+
+      {/* 收支统计概览卡 */}
+      <section className="card chart-card">
+        <div className="card-title">
+          <span>收支统计</span>
+          <span className="muted small num">{periodTxs.length} 笔</span>
+        </div>
+        <div className="stat-grid">
+          <div className="stat-cell">
+            <span>支出</span>
+            <Amount cents={expense} currency={cur} className="stat-cell-val" />
           </div>
-          {saveRate !== null && (
-            <div className="save-badge">
-              <span>储蓄率</span>
-              <b className={cls('num', saveRate < 0 && 'neg')}>
-                {saveRate < -999 ? '<-999%' : `${saveRate}%`}
-              </b>
-            </div>
-          )}
-        </div>
-        <div className="stat-meta">
-          <span>
-            {mode === 'month' ? '日均' : '月均'} <b className="num"><Amount cents={avg} currency={cur} /></b>
-          </span>
-          <span>
-            共 <b className="num">{list.length}</b> 笔
-          </span>
-          <span>
-            结余 <b className={cls('num', net < 0 && 'neg')}><Amount cents={net} currency={cur} /></b>
-          </span>
-          {diff !== null && (
-            <span className={diff > 0 ? (kind === 'expense' ? 'up-bad' : 'up-good') : kind === 'expense' ? 'up-good' : 'up-bad'}>
-              环比 {diff > 0 ? '↑' : '↓'}
-              {Math.abs(diff * 100).toFixed(1)}%
-            </span>
-          )}
+          <div className="stat-cell">
+            <span>收入</span>
+            <Amount cents={income} currency={cur} className="stat-cell-val income" />
+          </div>
+          <div className="stat-cell">
+            <span>结余</span>
+            <Amount cents={balance} currency={cur} className={cls('stat-cell-val', balance < 0 && 'neg')} />
+          </div>
+          <div className="stat-cell">
+            <span>{period === 'year' ? '月均支出' : '日均支出'}</span>
+            <Amount cents={avgExpense} currency={cur} className="stat-cell-val" />
+          </div>
         </div>
       </section>
 
+      {/* 结余统计柱状图 */}
       <section className="card chart-card">
         <div className="card-title">
-          <span>{label}趋势</span>
-          <span className="muted small num">
-            {sel !== null
-              ? `${mode === 'month' ? `${cursor.month() + 1}月${trend[sel].label}日` : trend[sel].label}：${cur}${fmt(trend[sel].value)}`
-              : `最高 ${cur}${compact(Math.max(0, ...trend.map((t) => t.value)) * 1)}`}
-          </span>
+          <span>{barKind === 'expense' ? '支出' : barKind === 'income' ? '收入' : '结余'}统计图</span>
+          <span className="muted small num">平均值 {cur}{fmt(barAvg)}</span>
         </div>
-        <Bars data={trend} color={color} selected={sel} onSelect={setSel} labelEvery={mode === 'month' ? 5 : 1} />
+        {buckets[activeBarIdx] && (
+          <div className="chart-pill-tip num">
+            {buckets[activeBarIdx].full}：{cur}{fmt(barData[activeBarIdx]?.value ?? 0)}
+          </div>
+        )}
+        <Bars data={barData} color={barColor} avg={barAvg} selected={selBar} onSelect={setSelBar} labelEvery={labelEvery} />
+        <div className="chart-switch">
+          <Segmented
+            value={barKind}
+            options={[
+              { value: 'expense', label: '支出' },
+              { value: 'income', label: '收入' },
+              { value: 'balance', label: '结余' },
+            ]}
+            onChange={(v) => {
+              setBarKind(v);
+              setSelBar(null);
+            }}
+          />
+        </div>
       </section>
 
+      {/* 总资产趋势折线图 */}
       <section className="card chart-card">
         <div className="card-title">
-          <span>分类占比</span>
+          <span>总资产趋势图</span>
         </div>
+        {assetPoints[activeAssetIdx] && (
+          <div className="chart-pill-tip num">
+            {assetPoints[activeAssetIdx].full}：{cur}{fmt(assetPoints[activeAssetIdx].value)}
+          </div>
+        )}
+        <TrendLine
+          points={assetPoints}
+          color={assetKind === 'debts' ? 'var(--expense)' : 'var(--income)'}
+          selected={selAsset}
+          onSelect={setSelAsset}
+          labelEvery={labelEvery}
+        />
+        <div className="chart-switch">
+          <Segmented
+            value={assetKind}
+            options={[
+              { value: 'net', label: '净资产' },
+              { value: 'assets', label: '总资产' },
+              { value: 'debts', label: '总负债' },
+            ]}
+            onChange={(v) => {
+              setAssetKind(v);
+              setSelAsset(null);
+            }}
+          />
+        </div>
+      </section>
+
+      {/* 分类详情（一级 / 二级切换 + 环形图 + 环比） */}
+      <section className="card chart-card">
+        <div className="card-title">
+          <span>{catKind === 'expense' ? '支出' : '收入'}分类详情</span>
+          <button
+            className="level-toggle"
+            onClick={() => setCatLevel(catLevel === 'top' ? 'sub' : 'top')}
+          >
+            {catLevel === 'top' ? '一级分类' : '二级分类'}
+            <ArrowLeftRight size={12} />
+          </button>
+        </div>
+
+        <div className="chart-switch" style={{ marginBottom: 14 }}>
+          <Segmented
+            value={catKind}
+            options={[
+              { value: 'expense', label: '支出' },
+              { value: 'income', label: '收入' },
+            ]}
+            onChange={setCatKind}
+            className={`seg-${catKind}`}
+          />
+        </div>
+
         {byCat.length === 0 ? (
-          <Empty icon="stock" text={`暂无${label}数据`} />
+          <Empty icon="stock" text={`暂无${catKind === 'expense' ? '支出' : '收入'}数据`} />
         ) : (
           <>
             <div className="donut-wrap">
-              <Donut items={byCat.map((c) => ({ value: c.value, color: cat.get(c.id)?.color ?? '#94A3B8' }))}>
-                <small>{label}</small>
-                <b className="num">{compact(total)}</b>
+              <Donut items={byCat.map((c) => ({ value: c.value, color: cat.get(c.id)?.color ?? '#94A3B8' }))} size={172} thickness={22}>
+                <small>总{catKind === 'expense' ? '支出' : '收入'}</small>
+                <b className="num">{cur}{compact(catTotal)}</b>
                 <small>{byCat.length} 个分类</small>
               </Donut>
+            </div>
+            <div className="donut-legend">
+              {byCat.slice(0, 6).map((c) => (
+                <span key={c.id} className="legend-chip">
+                  <i style={{ background: cat.get(c.id)?.color ?? '#94A3B8' }} />
+                  {catDisplayName(c.id)} {catTotal ? ((c.value / catTotal) * 100).toFixed(1) : 0}%
+                </span>
+              ))}
             </div>
             <div className="rank">
               {byCat.map((c) => {
                 const ct = cat.get(c.id);
-                const pct = total ? c.value / total : 0;
+                const pct = catTotal ? c.value / catTotal : 0;
+                const prevVal = prevByCat.get(c.id) || 0;
+                const delta = period === 'all' ? 0 : c.value - prevVal;
                 return (
                   <button key={c.id} className="rank-item" onClick={() => setDetail(c.id)}>
-                    <CatIcon icon={ct?.icon ?? 'more'} color={ct?.color ?? '#94A3B8'} size={36} />
+                    <CatIcon icon={ct?.icon ?? 'more'} color={ct?.color ?? '#94A3B8'} size={38} />
                     <div className="rank-main">
                       <div className="rank-top">
                         <span>
-                          {ct?.name ?? '未分类'} <em>{(pct * 100).toFixed(1)}%</em>
+                          {catDisplayName(c.id)} <em>{(pct * 100).toFixed(1)}%</em>
                         </span>
-                        <b className="num">{cur}{fmt(c.value)}</b>
+                        <div className="rank-right">
+                          {delta !== 0 && (
+                            <span className={cls('delta-tag num', delta > 0 ? 'up' : 'down')}>
+                              {delta > 0 ? '▲' : '▼'} {cur}{compact(Math.abs(delta))}
+                            </span>
+                          )}
+                          <b className="num">{cur}{fmt(c.value)}</b>
+                        </div>
                       </div>
-                      <div className="rank-bar">
-                        <i style={{ width: `${pct * 100}%`, background: ct?.color ?? '#94A3B8' }} />
+                      <div className="rank-sub-row">
+                        <div className="rank-bar">
+                          <i style={{ width: `${pct * 100}%`, background: ct?.color ?? '#94A3B8' }} />
+                        </div>
+                        <small className="muted num">{c.count} 笔</small>
                       </div>
                     </div>
                   </button>
@@ -215,10 +510,40 @@ export function Stats() {
         )}
       </section>
 
+      {/* 周期账单汇总表 */}
+      <section className="card chart-card">
+        <div className="card-title">
+          <span>账单汇总</span>
+          <span className="muted small">{cur}</span>
+        </div>
+        <div className="sum-table">
+          <div className="sum-row sum-head">
+            <span>日期</span>
+            <span>支出</span>
+            <span>收入</span>
+            <span>结余</span>
+          </div>
+          <div className="sum-row sum-bold">
+            <span>总计</span>
+            <span className="num">{compact(expense)}</span>
+            <span className="num">{compact(income)}</span>
+            <span className={cls('num', balance >= 0 ? 'income' : 'neg')}>{balance < 0 ? '-' : ''}{compact(balance)}</span>
+          </div>
+          {nonEmptyRows.map((b, i) => (
+            <div key={i} className="sum-row">
+              <span>{b.label}</span>
+              <span className="num">{fmt(b.expense)}</span>
+              <span className="num">{fmt(b.income)}</span>
+              <span className={cls('num', b.balance >= 0 ? 'income' : 'neg')}>{fmt(b.balance)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <Sheet
         open={detail !== null}
         onClose={() => setDetail(null)}
-        title={`${cat.get(detail ?? '')?.name ?? '未分类'} · ${detailList.length} 笔`}
+        title={`${catDisplayName(detail ?? '')} · ${detailList.length} 笔`}
       >
         <div className="sheet-list">
           {detailList.map((t) => (

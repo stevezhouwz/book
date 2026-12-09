@@ -4,7 +4,7 @@ import { useApp } from '../lib/store';
 import { Group, PageShell, Row } from '../components/ui';
 import { parseCSV, parseJSON, toCSV, toJSON } from '../lib/backup';
 import { openTextFile, saveTextFile } from '../lib/platform';
-import { defaultAccounts, defaultCategories } from '../lib/defaults';
+import { defaultAccounts, defaultCategories, defaultLedgers } from '../lib/defaults';
 
 export function DataPage() {
   const data = useApp((s) => s.data);
@@ -74,7 +74,7 @@ export function DataPage() {
         danger: true,
       });
       if (!ok) return;
-      await replaceAll({ accounts: defaultAccounts(), categories: defaultCategories(), transactions: [], budgets: [], recurring: [] });
+      await replaceAll({ ledgers: defaultLedgers(), accounts: defaultAccounts(), categories: defaultCategories(), transactions: [], budgets: [], recurring: [] });
       toast('已清空并恢复默认设置');
     });
 

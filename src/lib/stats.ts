@@ -59,6 +59,7 @@ export interface BudgetLine {
 }
 
 export function budgetStatus(data: DataSet, ym: string) {
+  const catMap = new Map(data.categories.map((c) => [c.id, c]));
   const byCat = new Map<string, number>();
   let spentTotal = 0;
   for (const t of data.transactions) {
@@ -66,6 +67,8 @@ export function budgetStatus(data: DataSet, ym: string) {
     spentTotal += t.amount;
     const k = t.categoryId || '';
     byCat.set(k, (byCat.get(k) || 0) + t.amount);
+    const parentId = catMap.get(k)?.parentId;
+    if (parentId) byCat.set(parentId, (byCat.get(parentId) || 0) + t.amount);
   }
   const lines: BudgetLine[] = data.budgets.map((b) => ({
     ...b,

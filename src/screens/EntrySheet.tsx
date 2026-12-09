@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { CalendarClock, Check, ChevronDown, Delete, Settings2, Trash2, ArrowDown } from 'lucide-react';
+import { ArrowDown, BookOpen, CalendarClock, Check, ChevronDown, ChevronRight, Delete, MoreHorizontal, Settings2, Trash2 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { Sheet } from '../components/Sheet';
 import { Segmented } from '../components/ui';
@@ -37,6 +37,7 @@ const QUICK_NOTES: Record<TxType, string[]> = {
 function EntryForm({ req }: { req: EntryReq }) {
   const data = useApp((s) => s.data);
   const cur = useApp((s) => s.settings.currency);
+  const defaultLedgerId = useApp((s) => s.settings.currentLedgerId || 'default');
   const { saveTx, deleteTx, closeEntry, toast, confirm, push } = useApp.getState();
 
   const editing = req.tx ?? null;
@@ -58,17 +59,25 @@ function EntryForm({ req }: { req: EntryReq }) {
     init.accountId ?? (accounts.find((a) => a.id === lastAcc) ? lastAcc! : accounts[0]?.id ?? ''),
   );
   const [toId, setToId] = useState<string>(init.toAccountId ?? accounts.find((a) => a.id !== accId)?.id ?? '');
+  const [ledgerId, setLedgerId] = useState<string>(init.ledgerId ?? defaultLedgerId);
   const [date, setDate] = useState(init.date ?? now());
   const [note, setNote] = useState(init.note ?? '');
   const [noteFocused, setNoteFocused] = useState(false);
-  const [picker, setPicker] = useState<null | 'acc' | 'to'>(null);
+  const [picker, setPicker] = useState<null | 'acc' | 'to' | 'ledger'>(null);
+  const [subParentId, setSubParentId] = useState<string | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
 
   const cats = useMemo(
     () => data.categories.filter((c) => c.type === (type === 'income' ? 'income' : 'expense')).sort((a, b) => a.sort - b.sort),
     [data.categories, type],
   );
-  const effCat = cats.some((c) => c.id === catId) ? catId : cats[0]?.id ?? null;
+  const topCats = useMemo(() => cats.filter((c) => !c.parentId), [cats]);
+  const effCat = cats.some((c) => c.id === catId) ? catId : topCats[0]?.id ?? null;
+  const effCatObj = cats.find((c) => c.id === effCat);
+  const activeParentId = effCatObj?.parentId || effCatObj?.id || null;
+  const subMenuParent = subParentId ? topCats.find((c) => c.id === subParentId) : null;
+  const subMenuChildren = subParentId ? cats.filter((c) => c.parentId === subParentId) : [];
+  const curLedger = data.ledgers.find((l) => l.id === ledgerId) ?? data.ledgers[0];
 
   const hasOp = /\d[+-]\d/.test(expr);
   const amount = evalExpr(expr);
@@ -111,6 +120,7 @@ function EntryForm({ req }: { req: EntryReq }) {
       categoryId: type === 'transfer' ? null : effCat,
       accountId: accId,
       toAccountId: type === 'transfer' ? toId : null,
+      ledgerId,
       date,
       note: note.trim(),
       recurringId: editing?.recurringId ?? null,
@@ -153,6 +163,10 @@ function EntryForm({ req }: { req: EntryReq }) {
     <div className="entry">
       <div className="entry-top">
         <Segmented value={type} options={TYPE_OPTS} onChange={setType} className={`seg-${type}`} />
+        <button className="chip chip-ledger" onClick={() => setPicker('ledger')} aria-label="选择账本">
+          <BookOpen size={13} />
+          <span>{curLedger?.name ?? '默认账本'}</span>
+        </button>
         {editing && (
           <button className="icon-btn danger-soft" onClick={remove} aria-label="删除">
             <Trash2 size={18} />
@@ -170,20 +184,33 @@ function EntryForm({ req }: { req: EntryReq }) {
 
       {type !== 'transfer' ? (
         <div className={cls('cat-grid dp-anim', noteFocused && 'compact-hide')} key={type}>
-          {cats.map((c) => (
-            <button
-              key={c.id}
-              className={cls('cat-cell', effCat === c.id && 'active')}
-              onClick={() => {
-                haptic();
-                setCatId(c.id);
-              }}
-              style={{ ['--c' as string]: c.color }}
-            >
-              <CatIcon icon={c.icon} color={c.color} size={42} />
-              <span>{c.name}</span>
-            </button>
-          ))}
+          {topCats.map((c) => {
+            const hasSub = cats.some((k) => k.parentId === c.id);
+            const isActive = activeParentId === c.id;
+            const label = isActive && effCatObj?.parentId ? `${c.name}-${effCatObj.name}` : c.name;
+            return (
+              <button
+                key={c.id}
+                className={cls('cat-cell', isActive && 'active')}
+                onClick={() => {
+                  haptic();
+                  setCatId(c.id);
+                  if (hasSub) setSubParentId(c.id);
+                }}
+                style={{ ['--c' as string]: c.color }}
+              >
+                <span className="cat-cell-ico">
+                  <CatIcon icon={c.icon} color={c.color} size={42} />
+                  {hasSub && (
+                    <span className="sub-dot" aria-hidden="true">
+                      <MoreHorizontal size={10} strokeWidth={2.8} />
+                    </span>
+                  )}
+                </span>
+                <span className="cat-cell-name">{label}</span>
+              </button>
+            );
+          })}
           <button className="cat-cell" onClick={manageCats}>
             <span className="cat-icon cat-manage">
               <Settings2 size={19} />
@@ -313,32 +340,97 @@ function EntryForm({ req }: { req: EntryReq }) {
         </div>
       </div>
 
-      <Sheet open={!!picker} onClose={() => setPicker(null)} title={picker === 'to' ? '转入账户' : '选择账户'}>
+      <Sheet
+        open={!!picker}
+        onClose={() => setPicker(null)}
+        title={picker === 'ledger' ? '选择账本' : picker === 'to' ? '转入账户' : '选择账户'}
+      >
         <div className="acc-pick">
-          {accounts.map((a) => {
-            const sel = picker === 'to' ? toId === a.id : accId === a.id;
-            return (
+          {picker === 'ledger'
+            ? data.ledgers
+                .filter((l) => !l.archived || l.id === ledgerId)
+                .sort((a, b) => a.sort - b.sort)
+                .map((l) => {
+                  const sel = ledgerId === l.id;
+                  return (
+                    <button
+                      key={l.id}
+                      className={cls('acc-pick-item', sel && 'active')}
+                      onClick={() => {
+                        setLedgerId(l.id);
+                        setPicker(null);
+                      }}
+                    >
+                      <CatIcon icon={l.icon || 'wallet'} color={l.color || '#2563EB'} size={38} />
+                      <span className="acc-pick-name">{l.name}</span>
+                      {sel && <Check size={18} className="accent" />}
+                    </button>
+                  );
+                })
+            : accounts.map((a) => {
+                const sel = picker === 'to' ? toId === a.id : accId === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    className={cls('acc-pick-item', sel && 'active')}
+                    onClick={() => {
+                      if (picker === 'to') setToId(a.id);
+                      else setAccId(a.id);
+                      setPicker(null);
+                    }}
+                  >
+                    <CatIcon icon={a.icon} color={a.color} size={38} />
+                    <span className="acc-pick-name">{a.name}</span>
+                    <span className="num muted">
+                      {cur}
+                      {fmt(balances[a.id] ?? 0)}
+                    </span>
+                    {sel && <Check size={18} className="accent" />}
+                  </button>
+                );
+              })}
+          {picker !== 'ledger' && !accounts.length && <p className="muted center">还没有账户，请先到「资产」页添加</p>}
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={!!subMenuParent}
+        onClose={() => setSubParentId(null)}
+        title={subMenuParent?.name ?? '选择子分类'}
+      >
+        {subMenuParent && (
+          <div className="sub-pick">
+            <button
+              className={cls('sub-pick-row', effCat === subMenuParent.id && 'active')}
+              onClick={() => {
+                haptic();
+                setCatId(subMenuParent.id);
+                setSubParentId(null);
+              }}
+            >
+              <CatIcon icon={subMenuParent.icon} color={subMenuParent.color} size={36} />
+              <span>{subMenuParent.name}</span>
+              <ChevronRight size={17} className="muted" />
+            </button>
+            {subMenuChildren.map((sc) => (
               <button
-                key={a.id}
-                className={cls('acc-pick-item', sel && 'active')}
+                key={sc.id}
+                className={cls('sub-pick-row', effCat === sc.id && 'active')}
                 onClick={() => {
-                  if (picker === 'to') setToId(a.id);
-                  else setAccId(a.id);
-                  setPicker(null);
+                  haptic();
+                  setCatId(sc.id);
+                  setSubParentId(null);
                 }}
               >
-                <CatIcon icon={a.icon} color={a.color} size={38} />
-                <span className="acc-pick-name">{a.name}</span>
-                <span className="num muted">
-                  {cur}
-                  {fmt(balances[a.id] ?? 0)}
+                <CatIcon icon={sc.icon} color={sc.color || subMenuParent.color} size={36} />
+                <span>
+                  {subMenuParent.name}-{sc.name}
                 </span>
-                {sel && <Check size={18} className="accent" />}
+                <ChevronRight size={17} className="muted" />
               </button>
-            );
-          })}
-          {!accounts.length && <p className="muted center">还没有账户，请先到「资产」页添加</p>}
-        </div>
+            ))}
+          </div>
+        )}
       </Sheet>
 
       <DateTimePickerSheet

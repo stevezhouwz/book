@@ -40,9 +40,10 @@ export function TxItem({ tx, onClick }: { tx: Transaction; onClick?: () => void 
     sub = `${a?.name ?? '?'} → ${acc.get(tx.toAccountId ?? '')?.name ?? '?'}`;
   } else {
     const c = tx.categoryId ? cat.get(tx.categoryId) : undefined;
-    icon = c?.icon ?? 'more';
-    color = c?.color ?? '#94A3B8';
-    title = c?.name ?? '未分类';
+    const p = c?.parentId ? cat.get(c.parentId) : undefined;
+    icon = c?.icon ?? p?.icon ?? 'more';
+    color = c?.color ?? p?.color ?? '#94A3B8';
+    title = p && c ? `${p.name}-${c.name}` : c?.name ?? '未分类';
     sub = [a?.name, tx.note].filter(Boolean).join(' · ');
   }
 
@@ -91,6 +92,7 @@ export function TxItem({ tx, onClick }: { tx: Transaction; onClick?: () => void 
         categoryId: tx.categoryId,
         accountId: tx.accountId,
         toAccountId: tx.toAccountId,
+        ledgerId: tx.ledgerId,
         note: tx.note,
       },
     });

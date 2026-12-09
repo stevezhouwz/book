@@ -1,4 +1,4 @@
-import type { Account, AccountType, Category, Settings } from './types';
+import type { Account, AccountType, Category, Ledger, Settings } from './types';
 
 export const PALETTE = [
   '#D96B52', '#C98A3D', '#B89B5E', '#3D8B68', '#2F8A8C', '#4676A6',
@@ -23,11 +23,18 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   currency: '¥',
   glassOpacity: 0.62,
+  currentLedgerId: 'default',
   lockEnabled: false,
   patternHash: '',
   biometric: false,
   lockDelay: 60,
 };
+
+export function defaultLedgers(): Ledger[] {
+  return [
+    { id: 'default', name: '默认账本', icon: 'wallet', color: '#2563EB', sort: 0, archived: 0, createdAt: Date.now() },
+  ];
+}
 
 const EXPENSE: [string, string, string][] = [
   ['餐饮', 'utensils', '#D96B52'], ['购物', 'bag', '#B85D74'], ['交通', 'bus', '#4676A6'],
@@ -44,10 +51,28 @@ const INCOME: [string, string, string][] = [
   ['其他', 'more', '#787570'],
 ];
 
+const SUB_EXPENSE: Record<string, [string, string][]> = {
+  expense_0: [['早餐', 'coffee'], ['午餐', 'utensils'], ['晚餐', 'utensils'], ['聚餐', 'users'], ['外卖', 'cart']],
+  expense_1: [['日用百货', 'cart'], ['网购', 'bag'], ['数码', 'laptop']],
+  expense_2: [['地铁公交', 'bus'], ['打车', 'car'], ['高铁机票', 'plane'], ['加油', 'fuel']],
+  expense_3: [['房租', 'home'], ['物业', 'home'], ['维修', 'hammer']],
+  expense_10: [['门诊', 'health'], ['买药', 'pill'], ['体检', 'health']],
+  expense_11: [['书籍', 'book'], ['课程', 'edu']],
+};
+
 export function defaultCategories(): Category[] {
   const mk = (type: 'expense' | 'income', list: [string, string, string][]) =>
-    list.map(([name, icon, color], i) => ({ id: `${type}_${i}`, name, type, icon, color, sort: i }));
-  return [...mk('expense', EXPENSE), ...mk('income', INCOME)];
+    list.map(([name, icon, color], i) => ({ id: `${type}_${i}`, name, type, icon, color, sort: i, parentId: null }));
+  const parents = [...mk('expense', EXPENSE), ...mk('income', INCOME)];
+  const subs: Category[] = [];
+  for (const [pid, items] of Object.entries(SUB_EXPENSE)) {
+    const p = parents.find((x) => x.id === pid);
+    if (!p) continue;
+    items.forEach(([name, icon], i) => {
+      subs.push({ id: `${pid}_sub_${i}`, name, type: 'expense', icon, color: p.color, sort: i, parentId: pid });
+    });
+  }
+  return [...parents, ...subs];
 }
 
 export function defaultAccounts(): Account[] {

@@ -9,6 +9,7 @@ import { Empty, Segmented } from '../components/ui';
 import { Amount } from '../components/Amount';
 import { Donut, SplineArea } from '../components/Charts';
 import { MonthPickerSheet } from '../components/DatePickers';
+import { LedgerBadge, LedgerSheet } from '../components/LedgerSheet';
 import type { TxType } from '../lib/types';
 
 const FILTERS: { value: 'all' | TxType; label: string }[] = [
@@ -30,6 +31,7 @@ function greeting() {
 export function Home() {
   const data = useApp((s) => s.data);
   const cur = useApp((s) => s.settings.currency);
+  const currentLedgerId = useApp((s) => s.settings.currentLedgerId || 'default');
   const openEntry = useApp((s) => s.openEntry);
   const push = useApp((s) => s.push);
   const setTab = useApp((s) => s.setTab);
@@ -37,6 +39,7 @@ export function Home() {
 
   const [month, setMonth] = useState(thisMonth());
   const [monthOpen, setMonthOpen] = useState(false);
+  const [ledgerOpen, setLedgerOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | TxType>('all');
@@ -52,8 +55,12 @@ export function Home() {
     }
   }, [searching]);
 
-  const activeMonths = useMemo(() => new Set(data.transactions.map((t) => t.date.slice(0, 7))), [data.transactions]);
-  const monthTxs = useMemo(() => data.transactions.filter((t) => t.date.startsWith(month)), [data.transactions, month]);
+  const ledgerTxs = useMemo(
+    () => data.transactions.filter((t) => (t.ledgerId || 'default') === currentLedgerId),
+    [data.transactions, currentLedgerId],
+  );
+  const activeMonths = useMemo(() => new Set(ledgerTxs.map((t) => t.date.slice(0, 7))), [ledgerTxs]);
+  const monthTxs = useMemo(() => ledgerTxs.filter((t) => t.date.startsWith(month)), [ledgerTxs, month]);
   const mt = useMemo(() => totals(monthTxs), [monthTxs]);
   const budget = useMemo(() => budgetStatus(data, month).total, [data, month]);
 
@@ -74,7 +81,7 @@ export function Home() {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     let l = q
-      ? data.transactions.filter((t) => {
+      ? ledgerTxs.filter((t) => {
           const hay = [
             t.note,
             cat.get(t.categoryId ?? '')?.name,
@@ -90,7 +97,7 @@ export function Home() {
     if (filter !== 'all') l = l.filter((t) => t.type === filter);
     if (accFilter !== 'all') l = l.filter((t) => t.accountId === accFilter || t.toAccountId === accFilter);
     return l;
-  }, [data.transactions, monthTxs, query, filter, accFilter, cat, acc]);
+  }, [ledgerTxs, monthTxs, query, filter, accFilter, cat, acc]);
   const groups = useMemo(() => groupByDay(list), [list]);
 
   const shift = (n: number) => setMonth(dayjs(month + '-01').add(n, 'month').format('YYYY-MM'));
@@ -103,7 +110,10 @@ export function Home() {
       <header className="home-head">
         <div>
           <div className="hello">{greeting()}</div>
-          <h1 className="brand">流光记账</h1>
+          <div className="brand-row">
+            <h1 className="brand">流光记账</h1>
+            <LedgerBadge onClick={() => setLedgerOpen(true)} />
+          </div>
         </div>
         <button
           className={cls('icon-btn glass search-orb', searching && 'active')}
@@ -309,6 +319,8 @@ export function Home() {
         onChange={setMonth}
         onClose={() => setMonthOpen(false)}
       />
+
+      <LedgerSheet open={ledgerOpen} onClose={() => setLedgerOpen(false)} />
     </div>
   );
 }

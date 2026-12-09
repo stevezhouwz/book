@@ -8,17 +8,21 @@ import { PALETTE } from '../lib/defaults';
 import type { CatType, Category } from '../lib/types';
 import { cls, uid } from '../lib/utils';
 
+type EditorReq = { cat: Category | 'new'; parentId?: string | null };
+
 export function CategoryPage() {
   const categories = useApp((s) => s.data.categories);
   const txs = useApp((s) => s.data.transactions);
   const reorder = useApp((s) => s.reorderCategories);
   const [type, setType] = useState<CatType>('expense');
-  const [editor, setEditor] = useState<Category | 'new' | null>(null);
-  const list = categories.filter((c) => c.type === type).sort((a, b) => a.sort - b.sort);
+  const [editor, setEditor] = useState<EditorReq | null>(null);
+
+  const parents = categories.filter((c) => c.type === type && !c.parentId).sort((a, b) => a.sort - b.sort);
+  const subsOf = (pid: string) => categories.filter((c) => c.parentId === pid).sort((a, b) => a.sort - b.sort);
 
   const moveUp = (i: number) => {
     if (i === 0) return;
-    const n = list.slice();
+    const n = parents.slice();
     [n[i - 1], n[i]] = [n[i], n[i - 1]];
     reorder(n);
   };
@@ -27,7 +31,7 @@ export function CategoryPage() {
     <PageShell
       title="分类管理"
       right={
-        <button className="icon-btn" onClick={() => setEditor('new')} aria-label="新建分类">
+        <button className="icon-btn" onClick={() => setEditor({ cat: 'new', parentId: null })} aria-label="新建分类">
           <Plus size={22} />
         </button>
       }
@@ -41,56 +45,90 @@ export function CategoryPage() {
         onChange={setType}
       />
       <div className="card" style={{ marginTop: 14 }}>
-        {list.map((c, i) => (
-          <div key={c.id} className="cat-row" onClick={() => setEditor(c)}>
-            <CatIcon icon={c.icon} color={c.color} size={38} />
-            <span className="cat-row-name">{c.name}</span>
-            <span className="muted small">{txs.filter((t) => t.categoryId === c.id).length} 笔</span>
-            <button
-              className="icon-btn sm"
-              disabled={i === 0}
-              onClick={(e) => {
-                e.stopPropagation();
-                moveUp(i);
-              }}
-              aria-label="上移"
-            >
-              <ArrowUp size={16} />
-            </button>
-          </div>
-        ))}
+        {parents.map((c, i) => {
+          const kids = subsOf(c.id);
+          return (
+            <div key={c.id} className="cat-group">
+              <div className="cat-row" onClick={() => setEditor({ cat: c })}>
+                <CatIcon icon={c.icon} color={c.color} size={38} />
+                <span className="cat-row-name">{c.name}</span>
+                <button
+                  className="btn-inline-sub"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditor({ cat: 'new', parentId: c.id });
+                  }}
+                >
+                  + 子分类
+                </button>
+                <span className="muted small">{txs.filter((t) => t.categoryId === c.id).length} 笔</span>
+                <button
+                  className="icon-btn sm"
+                  disabled={i === 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    moveUp(i);
+                  }}
+                  aria-label="上移"
+                >
+                  <ArrowUp size={16} />
+                </button>
+              </div>
+              {kids.length > 0 && (
+                <div className="sub-chips">
+                  {kids.map((k) => (
+                    <button key={k.id} className="sub-chip" onClick={() => setEditor({ cat: k })}>
+                      <Icon name={k.icon} size={13} style={{ color: k.color }} />
+                      <span>{k.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-      <CategoryEditor value={editor} type={type} onClose={() => setEditor(null)} />
+      <CategoryEditor req={editor} type={type} onClose={() => setEditor(null)} />
     </PageShell>
   );
 }
 
-function CategoryEditor({ value, type, onClose }: { value: Category | 'new' | null; type: CatType; onClose: () => void }) {
+function CategoryEditor({ req, type, onClose }: { req: EditorReq | null; type: CatType; onClose: () => void }) {
   const categories = useApp((s) => s.data.categories);
   const { saveCategory, deleteCategory, toast, confirm } = useApp.getState();
-  const editing = value && value !== 'new' ? value : null;
+  const editing = req && req.cat !== 'new' ? req.cat : null;
+  const parentId = editing ? editing.parentId ?? null : req?.parentId ?? null;
+  const parent = parentId ? categories.find((c) => c.id === parentId) : null;
+
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('more');
   const [color, setColor] = useState(PALETTE[0]);
 
   useEffect(() => {
-    if (!value) return;
+    if (!req) return;
     setName(editing?.name ?? '');
-    setIcon(editing?.icon ?? 'sparkles');
-    setColor(editing?.color ?? PALETTE[Math.floor(Math.random() * PALETTE.length)]);
-  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+    setIcon(editing?.icon ?? parent?.icon ?? 'sparkles');
+    setColor(editing?.color ?? parent?.color ?? PALETTE[Math.floor(Math.random() * PALETTE.length)]);
+  }, [req]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = () => {
     if (!name.trim()) return toast('请输入分类名称', 'warn');
-    const t = editing?.type ?? type;
-    if (categories.some((c) => c.type === t && c.name === name.trim() && c.id !== editing?.id)) return toast('已存在同名分类', 'warn');
+    const t = editing?.type ?? parent?.type ?? type;
+    if (
+      categories.some(
+        (c) => c.type === t && (c.parentId ?? null) === parentId && c.name === name.trim() && c.id !== editing?.id,
+      )
+    ) {
+      return toast('已存在同名分类', 'warn');
+    }
     saveCategory({
       id: editing?.id ?? uid(),
       name: name.trim(),
       type: t,
       icon,
       color,
-      sort: editing?.sort ?? categories.filter((c) => c.type === t).length,
+      parentId,
+      sort: editing?.sort ?? categories.filter((c) => c.type === t && (c.parentId ?? null) === parentId).length,
     });
     toast('分类已保存', 'success');
     onClose();
@@ -105,9 +143,17 @@ function CategoryEditor({ value, type, onClose }: { value: Category | 'new' | nu
 
   return (
     <Sheet
-      open={!!value}
+      open={!!req}
       onClose={onClose}
-      title={editing ? '编辑分类' : `新建${type === 'expense' ? '支出' : '收入'}分类`}
+      title={
+        editing
+          ? parent
+            ? `编辑「${parent.name}」子分类`
+            : '编辑分类'
+          : parent
+            ? `新建「${parent.name}」子分类`
+            : `新建${type === 'expense' ? '支出' : '收入'}分类`
+      }
       right={
         <button className="btn btn-primary btn-sm" onClick={save}>
           保存

@@ -105,35 +105,114 @@ export function Bars({
   selected,
   onSelect,
   labelEvery = 1,
+  avg,
 }: {
   data: { label: string; value: number }[];
   color: string;
   selected: number | null;
   onSelect: (i: number | null) => void;
   labelEvery?: number;
+  avg?: number;
 }) {
-  const max = Math.max(...data.map((d) => d.value), 1);
+  const max = Math.max(...data.map((d) => Math.abs(d.value)), 1);
+  const avgPct = avg != null && avg > 0 ? Math.min(96, (avg / max) * 100) : null;
   return (
-    <div className="bars">
-      {data.map((d, i) => (
-        <button
-          key={i}
-          className={cls('bar-col', selected === i && 'sel', selected !== null && selected !== i && 'dim')}
-          onClick={() => onSelect(selected === i ? null : i)}
-        >
-          <div className="bar-track">
-            <div
-              className="bar"
-              style={{
-                height: d.value ? `max(${(d.value / max) * 100}%, 4px)` : 0,
-                background: color,
-                animationDelay: `${Math.min(i * 14, 220)}ms`,
-              }}
-            />
-          </div>
-          <span className="bar-label">{i % labelEvery === 0 || i === data.length - 1 ? d.label : ''}</span>
-        </button>
-      ))}
+    <div className="bars-wrap">
+      {avgPct !== null && <div className="bars-avg" style={{ bottom: `calc(${avgPct}% * 0.86 + 20px)` }} aria-hidden="true" />}
+      <div className="bars">
+        {data.map((d, i) => (
+          <button
+            key={i}
+            className={cls('bar-col', selected === i && 'sel', selected !== null && selected !== i && 'dim')}
+            onClick={() => onSelect(selected === i ? null : i)}
+          >
+            <div className="bar-track">
+              <div
+                className="bar"
+                style={{
+                  height: d.value !== 0 ? `max(${(Math.abs(d.value) / max) * 100}%, 4px)` : 0,
+                  background: d.value < 0 ? 'var(--expense)' : color,
+                  animationDelay: `${Math.min(i * 14, 220)}ms`,
+                }}
+              />
+            </div>
+            <span className="bar-label">{i % labelEvery === 0 || i === data.length - 1 ? d.label : ''}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 资产变化折线图（净资产 / 总资产 / 总负债） */
+export function TrendLine({
+  points,
+  color = '#059669',
+  selected,
+  onSelect,
+  labelEvery = 1,
+}: {
+  points: { label: string; value: number }[];
+  color?: string;
+  selected: number | null;
+  onSelect: (i: number | null) => void;
+  labelEvery?: number;
+}) {
+  const gid = useId().replace(/:/g, '');
+  const w = 320;
+  const h = 128;
+  const padY = 14;
+  const vals = points.map((p) => p.value);
+  const min = Math.min(...vals, 0);
+  const max = Math.max(...vals, 1);
+  const span = Math.max(max - min, 1);
+  const coords = points.map((p, i) => ({
+    x: points.length > 1 ? (i / (points.length - 1)) * w : w / 2,
+    y: h - padY - ((p.value - min) / span) * (h - padY * 2),
+  }));
+
+  let d = coords.length ? `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}` : '';
+  for (let i = 0; i < coords.length - 1; i++) {
+    const p0 = coords[i];
+    const p1 = coords[i + 1];
+    const mx = ((p0.x + p1.x) / 2).toFixed(1);
+    d += ` C ${mx} ${p0.y.toFixed(1)}, ${mx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  const area = coords.length ? `${d} L ${coords[coords.length - 1].x} ${h} L ${coords[0].x} ${h} Z` : '';
+  const activeIdx = selected ?? coords.length - 1;
+  const activePt = coords[activeIdx];
+
+  return (
+    <div className="trend-wrap">
+      <svg viewBox={`0 0 ${w} ${h}`} className="trend-svg" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id={`tl-${gid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <line x1="0" y1={h * 0.25} x2={w} y2={h * 0.25} stroke="var(--line)" strokeDasharray="3 3" />
+        <line x1="0" y1={h * 0.5} x2={w} y2={h * 0.5} stroke="var(--line)" strokeDasharray="3 3" />
+        <line x1="0" y1={h * 0.75} x2={w} y2={h * 0.75} stroke="var(--line)" strokeDasharray="3 3" />
+        {area && <path d={area} fill={`url(#tl-${gid})`} />}
+        {d && <path d={d} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+        {activePt && (
+          <>
+            <circle cx={activePt.x} cy={activePt.y} r="4.5" fill="#fff" stroke={color} strokeWidth="2.5" />
+          </>
+        )}
+      </svg>
+      <div className="trend-labels">
+        {points.map((p, i) => (
+          <button
+            key={i}
+            className={cls('trend-lbl', selected === i && 'sel')}
+            onClick={() => onSelect(selected === i ? null : i)}
+          >
+            {i % labelEvery === 0 || i === points.length - 1 ? p.label : ''}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
