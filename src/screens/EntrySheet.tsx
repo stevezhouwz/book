@@ -1,0 +1,347 @@
+import { useMemo, useRef, useState } from 'react';
+import { CalendarClock, Check, ChevronDown, Delete, Settings2, Trash2, ArrowDown } from 'lucide-react';
+import dayjs from 'dayjs';
+import { Sheet } from '../components/Sheet';
+import { Segmented } from '../components/ui';
+import { DateTimePickerSheet } from '../components/DatePickers';
+import { useApp, type EntryReq } from '../lib/store';
+import { CatIcon, Icon } from '../lib/icons';
+import { accountBalances } from '../lib/stats';
+import type { Transaction, TxType } from '../lib/types';
+import { centsToInput, cls, evalExpr, fmt, haptic, now, uid } from '../lib/utils';
+
+export function EntrySheet() {
+  const entry = useApp((s) => s.entry);
+  const close = useApp((s) => s.closeEntry);
+  const last = useRef<EntryReq | null>(entry);
+  if (entry) last.current = entry;
+  return (
+    <Sheet open={!!entry} onClose={close} className="entry-sheet">
+      {last.current && <EntryForm key={last.current.key} req={last.current} />}
+    </Sheet>
+  );
+}
+
+const TYPE_OPTS: { value: TxType; label: string }[] = [
+  { value: 'expense', label: '支出' },
+  { value: 'income', label: '收入' },
+  { value: 'transfer', label: '转账' },
+];
+
+const QUICK_NOTES: Record<TxType, string[]> = {
+  expense: ['早餐', '午餐', '晚餐', '咖啡', '打车', '网购', '日用品'],
+  income: ['工资', '奖金', '报销', '理财收益', '红包'],
+  transfer: ['信用卡还款', '存钱', '零花钱'],
+};
+
+function EntryForm({ req }: { req: EntryReq }) {
+  const data = useApp((s) => s.data);
+  const cur = useApp((s) => s.settings.currency);
+  const { saveTx, deleteTx, closeEntry, toast, confirm, push } = useApp.getState();
+
+  const editing = req.tx ?? null;
+  const init: Partial<Transaction> = editing ?? req.preset ?? {};
+  const accounts = useMemo(
+    () =>
+      data.accounts
+        .filter((a) => !a.archived || a.id === init.accountId || a.id === init.toAccountId)
+        .sort((a, b) => a.sort - b.sort),
+    [data.accounts], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const balances = useMemo(() => accountBalances(data), [data]);
+  const lastAcc = localStorage.getItem('lumen.lastAccount');
+
+  const [type, setType] = useState<TxType>(init.type ?? 'expense');
+  const [expr, setExpr] = useState(editing ? centsToInput(editing.amount) : '');
+  const [catId, setCatId] = useState<string | null>(init.categoryId ?? null);
+  const [accId, setAccId] = useState<string>(
+    init.accountId ?? (accounts.find((a) => a.id === lastAcc) ? lastAcc! : accounts[0]?.id ?? ''),
+  );
+  const [toId, setToId] = useState<string>(init.toAccountId ?? accounts.find((a) => a.id !== accId)?.id ?? '');
+  const [date, setDate] = useState(init.date ?? now());
+  const [note, setNote] = useState(init.note ?? '');
+  const [picker, setPicker] = useState<null | 'acc' | 'to'>(null);
+  const [dateOpen, setDateOpen] = useState(false);
+
+  const cats = useMemo(
+    () => data.categories.filter((c) => c.type === (type === 'income' ? 'income' : 'expense')).sort((a, b) => a.sort - b.sort),
+    [data.categories, type],
+  );
+  const effCat = cats.some((c) => c.id === catId) ? catId : cats[0]?.id ?? null;
+
+  const hasOp = /\d[+-]\d/.test(expr);
+  const amount = evalExpr(expr);
+
+  const press = (k: string) => {
+    haptic(6);
+    setExpr((prev) => {
+      if (k === 'del') return prev.slice(0, -1);
+      if (k === '+' || k === '-') {
+        if (!prev) return prev;
+        if (/[+-]$/.test(prev)) return prev.slice(0, -1) + k;
+        if (/\.$/.test(prev)) prev = prev.slice(0, -1);
+        return prev + k;
+      }
+      const seg = prev.split(/[+-]/).pop() ?? '';
+      if (k === '.') {
+        if (seg.includes('.')) return prev;
+        return prev + (seg === '' ? '0.' : '.');
+      }
+      if (seg.includes('.') && seg.split('.')[1].length >= 2) return prev;
+      if (seg === '0') return prev.slice(0, -1) + k;
+      if (seg.replace('.', '').length >= 9) return prev;
+      return prev + k;
+    });
+  };
+
+  const save = (again: boolean) => {
+    if (hasOp) {
+      setExpr(amount > 0 ? centsToInput(amount) : '');
+      return;
+    }
+    if (amount <= 0) return toast('请输入金额', 'warn');
+    if (!accId) return toast('请先添加一个账户', 'warn');
+    if (type === 'transfer' && (!toId || toId === accId)) return toast('请选择不同的转出 / 转入账户', 'warn');
+    if (type !== 'transfer' && !effCat) return toast('请选择分类', 'warn');
+    const tx: Transaction = {
+      id: editing?.id ?? uid(),
+      type,
+      amount,
+      categoryId: type === 'transfer' ? null : effCat,
+      accountId: accId,
+      toAccountId: type === 'transfer' ? toId : null,
+      date,
+      note: note.trim(),
+      recurringId: editing?.recurringId ?? null,
+      createdAt: editing?.createdAt ?? Date.now(),
+    };
+    localStorage.setItem('lumen.lastAccount', accId);
+    haptic(15);
+    toast(editing ? '已更新' : again ? '已保存，继续记下一笔' : '记账成功', 'success');
+    saveTx(tx);
+    if (again) {
+      setExpr('');
+      setNote('');
+    } else closeEntry();
+  };
+
+  const remove = async () => {
+    if (!editing) return;
+    if (await confirm({ title: '删除这笔账单？', message: '删除后无法恢复', okText: '删除', danger: true })) {
+      deleteTx(editing.id);
+      closeEntry();
+      toast('已删除');
+    }
+  };
+
+  const manageCats = () => {
+    closeEntry();
+    setTimeout(() => push('categories'), 360);
+  };
+
+  const d = dayjs(date);
+  const dateText = d.isSame(dayjs(), 'day')
+    ? `今天 ${d.format('HH:mm')}`
+    : d.isSame(dayjs().subtract(1, 'day'), 'day')
+      ? `昨天 ${d.format('HH:mm')}`
+      : d.format('M月D日 HH:mm');
+  const acc = data.accounts.find((a) => a.id === accId);
+  const toAcc = data.accounts.find((a) => a.id === toId);
+
+  return (
+    <div className="entry">
+      <div className="entry-top">
+        <Segmented value={type} options={TYPE_OPTS} onChange={setType} className={`seg-${type}`} />
+        {editing && (
+          <button className="icon-btn danger-soft" onClick={remove} aria-label="删除">
+            <Trash2 size={18} />
+          </button>
+        )}
+      </div>
+
+      <div className={cls('entry-amount', type)}>
+        <div className="entry-expr">{hasOp ? expr : '\u00a0'}</div>
+        <div className="entry-value num">
+          <span className="entry-cur">{cur}</span>
+          {expr ? (hasOp ? fmt(amount) : expr) : <span className="placeholder">0.00</span>}
+        </div>
+      </div>
+
+      {type !== 'transfer' ? (
+        <div className="cat-grid dp-anim" key={type}>
+          {cats.map((c) => (
+            <button
+              key={c.id}
+              className={cls('cat-cell', effCat === c.id && 'active')}
+              onClick={() => {
+                haptic();
+                setCatId(c.id);
+              }}
+              style={{ ['--c' as string]: c.color }}
+            >
+              <CatIcon icon={c.icon} color={c.color} size={42} />
+              <span>{c.name}</span>
+            </button>
+          ))}
+          <button className="cat-cell" onClick={manageCats}>
+            <span className="cat-icon cat-manage">
+              <Settings2 size={19} />
+            </span>
+            <span>管理</span>
+          </button>
+        </div>
+      ) : (
+        <div className="transfer-box dp-anim" key="transfer">
+          <button className="transfer-acc card" onClick={() => setPicker('acc')}>
+            <small>转出</small>
+            {acc ? <AccChip name={acc.name} icon={acc.icon} color={acc.color} /> : '选择账户'}
+            <span className="num muted">
+              {cur}
+              {fmt(balances[accId] ?? 0)}
+            </span>
+          </button>
+          <button
+            className="transfer-swap"
+            aria-label="互换转出与转入账户"
+            onClick={() => {
+              setAccId(toId);
+              setToId(accId);
+            }}
+          >
+            <ArrowDown size={17} />
+          </button>
+          <button className="transfer-acc card" onClick={() => setPicker('to')}>
+            <small>转入</small>
+            {toAcc ? <AccChip name={toAcc.name} icon={toAcc.icon} color={toAcc.color} /> : '选择账户'}
+            <span className="num muted">
+              {cur}
+              {fmt(balances[toId] ?? 0)}
+            </span>
+          </button>
+        </div>
+      )}
+
+      <div className="quick-notes">
+        {QUICK_NOTES[type].map((tag) => (
+          <button
+            key={tag}
+            className={cls('qtag', note === tag && 'active')}
+            onClick={() => {
+              haptic();
+              setNote(note === tag ? '' : tag);
+            }}
+          >
+            {tag}
+          </button>
+        ))}
+      </div>
+
+      <div className="entry-meta">
+        {type !== 'transfer' && (
+          <button className="chip" onClick={() => setPicker('acc')}>
+            {acc ? <AccChip name={acc.name} icon={acc.icon} color={acc.color} /> : '选择账户'}
+            <ChevronDown size={13} />
+          </button>
+        )}
+        <button className="chip" onClick={() => setDateOpen(true)}>
+          <CalendarClock size={14} />
+          {dateText}
+        </button>
+        <input
+          className="note-input"
+          placeholder="备注…"
+          value={note}
+          maxLength={60}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+
+      <div className="keypad-tray">
+        <div className="keypad">
+          {['1', '2', '3', 'del', '4', '5', '6', '+', '7', '8', '9', '-', '.', '0', 'again', 'ok'].map((k) => {
+            if (k === 'del')
+              return (
+                <button
+                  key={k}
+                  className="key key-fn"
+                  aria-label="退格"
+                  onClick={() => press('del')}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setExpr('');
+                  }}
+                >
+                  <Delete size={21} />
+                </button>
+              );
+            if (k === 'again')
+              return (
+                <button key={k} className="key key-fn key-text" onClick={() => save(true)} disabled={!!editing}>
+                  再记
+                </button>
+              );
+            if (k === 'ok')
+              return (
+                <button key={k} className={cls('key key-ok', type)} aria-label={hasOp ? '计算结果' : '保存账单'} onClick={() => save(false)}>
+                  {hasOp ? '=' : <Check size={24} strokeWidth={2.6} />}
+                </button>
+              );
+            return (
+              <button key={k} className={cls('key', (k === '+' || k === '-') && 'key-fn')} onClick={() => press(k)}>
+                {k}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <Sheet open={!!picker} onClose={() => setPicker(null)} title={picker === 'to' ? '转入账户' : '选择账户'}>
+        <div className="acc-pick">
+          {accounts.map((a) => {
+            const sel = picker === 'to' ? toId === a.id : accId === a.id;
+            return (
+              <button
+                key={a.id}
+                className={cls('acc-pick-item', sel && 'active')}
+                onClick={() => {
+                  if (picker === 'to') setToId(a.id);
+                  else setAccId(a.id);
+                  setPicker(null);
+                }}
+              >
+                <CatIcon icon={a.icon} color={a.color} size={38} />
+                <span className="acc-pick-name">{a.name}</span>
+                <span className="num muted">
+                  {cur}
+                  {fmt(balances[a.id] ?? 0)}
+                </span>
+                {sel && <Check size={18} className="accent" />}
+              </button>
+            );
+          })}
+          {!accounts.length && <p className="muted center">还没有账户，请先到「资产」页添加</p>}
+        </div>
+      </Sheet>
+
+      <DateTimePickerSheet
+        open={dateOpen}
+        value={date}
+        withTime
+        title="选择记账时间"
+        onChange={setDate}
+        onClose={() => setDateOpen(false)}
+      />
+    </div>
+  );
+}
+
+function AccChip({ name, icon, color }: { name: string; icon: string; color: string }) {
+  return (
+    <span className="acc-chip">
+      <span className="acc-chip-dot" style={{ background: color }}>
+        <Icon name={icon} size={11} />
+      </span>
+      {name}
+    </span>
+  );
+}

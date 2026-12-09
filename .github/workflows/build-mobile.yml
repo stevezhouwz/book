@@ -1,0 +1,147 @@
+name: Build Android & iOS
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Rust (Android aarch64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK & Build-Tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> $GITHUB_ENV
+
+      - name: Install frontend dependencies & generate icons
+        run: |
+          npm ci
+          npx tauri icon app-icon.png
+
+      - name: Initialize & build Android APK
+        run: |
+          npx tauri android init --ci
+          npx tauri android build --apk --target aarch64
+
+      - name: Sign APK for direct installation
+        run: |
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          echo "Found APK: $APK"
+          keytool -genkeypair -v \
+            -keystore test.keystore \
+            -storepass android123 \
+            -keypass android123 \
+            -alias lumen \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=LumenLedger, OU=Dev, O=Lumen, L=CN, S=CN, C=CN"
+          BUILD_TOOLS="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks test.keystore \
+            --ks-pass pass:android123 \
+            --key-pass pass:android123 \
+            --out LumenLedger-Android.apk \
+            aligned.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumenLedger-Android-APK
+          path: LumenLedger-Android.apk
+          retention-days: 30
+
+  build-ios:
+    name: Build iOS IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust (iOS arm64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies & generate icons
+        run: |
+          npm ci
+          npx tauri icon app-icon.png
+
+      - name: Initialize iOS project & add Face ID description
+        run: |
+          npx tauri ios init --ci
+          PLIST=$(find src-tauri/gen/apple -name "Info.plist" -path "*_iOS/*" | head -n 1)
+          if [ -n "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 使用面容 ID 解锁流光记账" "$PLIST" 2>/dev/null || true
+          fi
+
+      - name: Build frontend & unsigned iOS IPA
+        run: |
+          npm run build
+          XCODEPROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n 1)
+          SCHEME=$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{f=1;next} f && NF{print $1; exit}')
+          echo "Building project=$XCODEPROJ scheme=$SCHEME"
+          xcodebuild \
+            -project "$XCODEPROJ" \
+            -scheme "$SCHEME" \
+            -configuration release \
+            -sdk iphoneos \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          APP_PATH=$(find build/ios/Build/Products -name "*.app" | head -n 1)
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r -q LumenLedger-iOS-unsigned.ipa Payload
+
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumenLedger-iOS-IPA
+          path: LumenLedger-iOS-unsigned.ipa
+          retention-days: 30

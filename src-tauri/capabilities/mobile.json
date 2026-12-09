@@ -1,0 +1,9 @@
+{
+  "identifier": "mobile",
+  "description": "Mobile biometric capability for Android and iOS",
+  "windows": ["main"],
+  "platforms": ["android", "iOS"],
+  "permissions": [
+    "biometric:default"
+  ]
+}

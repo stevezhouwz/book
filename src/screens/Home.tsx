@@ -1,0 +1,283 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, Search, Target, TrendingUp, X } from 'lucide-react';
+import dayjs from 'dayjs';
+import { useApp } from '../lib/store';
+import { budgetStatus, groupByDay, totals } from '../lib/stats';
+import { cls, dayLabel, fmt, thisMonth } from '../lib/utils';
+import { TxItem, useLookups } from '../components/TxItem';
+import { Empty, Segmented } from '../components/ui';
+import { Amount } from '../components/Amount';
+import { Donut, SplineArea } from '../components/Charts';
+import { MonthPickerSheet } from '../components/DatePickers';
+import type { TxType } from '../lib/types';
+
+const FILTERS: { value: 'all' | TxType; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'expense', label: '支出' },
+  { value: 'income', label: '收入' },
+  { value: 'transfer', label: '转账' },
+];
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 6) return '夜深了，注意休息';
+  if (h < 11) return '早上好';
+  if (h < 14) return '中午好';
+  if (h < 18) return '下午好';
+  return '晚上好';
+}
+
+export function Home() {
+  const data = useApp((s) => s.data);
+  const cur = useApp((s) => s.settings.currency);
+  const openEntry = useApp((s) => s.openEntry);
+  const push = useApp((s) => s.push);
+  const setTab = useApp((s) => s.setTab);
+  const { cat, acc } = useLookups();
+
+  const [month, setMonth] = useState(thisMonth());
+  const [monthOpen, setMonthOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | TxType>('all');
+  const [limit, setLimit] = useState(40);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (searching) {
+      const t = setTimeout(() => searchInputRef.current?.focus(), 140);
+      return () => clearTimeout(t);
+    }
+  }, [searching]);
+
+  const activeMonths = useMemo(() => new Set(data.transactions.map((t) => t.date.slice(0, 7))), [data.transactions]);
+  const monthTxs = useMemo(() => data.transactions.filter((t) => t.date.startsWith(month)), [data.transactions, month]);
+  const mt = useMemo(() => totals(monthTxs), [monthTxs]);
+  const budget = useMemo(() => budgetStatus(data, month).total, [data, month]);
+
+  /** 本月累计支出曲线（用于主卡丝滑曲线面积图） */
+  const cumExpenseCurve = useMemo(() => {
+    const isCur = month === thisMonth();
+    const days = isCur ? Math.max(dayjs().date(), 7) : dayjs(month + '-01').daysInMonth();
+    const daily = new Array<number>(days).fill(0);
+    for (const t of monthTxs) {
+      if (t.type !== 'expense') continue;
+      const d = parseInt(t.date.slice(8, 10)) - 1;
+      if (d >= 0 && d < days) daily[d] += t.amount;
+    }
+    let accSum = 0;
+    return daily.map((v) => (accSum += v));
+  }, [monthTxs, month]);
+
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    let l = q
+      ? data.transactions.filter((t) => {
+          const hay = [
+            t.note,
+            cat.get(t.categoryId ?? '')?.name,
+            acc.get(t.accountId)?.name,
+            acc.get(t.toAccountId ?? '')?.name,
+            (t.amount / 100).toFixed(2),
+          ]
+            .join(' ')
+            .toLowerCase();
+          return hay.includes(q);
+        })
+      : monthTxs;
+    if (filter !== 'all') l = l.filter((t) => t.type === filter);
+    return l;
+  }, [data.transactions, monthTxs, query, filter, cat, acc]);
+  const groups = useMemo(() => groupByDay(list), [list]);
+
+  const shift = (n: number) => setMonth(dayjs(month + '-01').add(n, 'month').format('YYYY-MM'));
+  const isCurMonth = month === thisMonth();
+  const saveRate = mt.income > 0 ? Math.max(0, Math.round((mt.balance / mt.income) * 100)) : null;
+  const budgetRatio = budget && budget.amount > 0 ? budget.spent / budget.amount : 0;
+
+  return (
+    <div className="screen-inner">
+      <header className="home-head">
+        <div>
+          <div className="hello">{greeting()}</div>
+          <h1 className="brand">流光记账</h1>
+        </div>
+        <button
+          className={cls('icon-btn glass search-orb', searching && 'active')}
+          onClick={() => {
+            setSearching(!searching);
+            setQuery('');
+          }}
+          aria-label={searching ? '关闭搜索' : '搜索账单'}
+          aria-expanded={searching}
+        >
+          <span className="orb-ico" key={searching ? 'x' : 's'}>
+            {searching ? <X size={19} /> : <Search size={19} />}
+          </span>
+        </button>
+      </header>
+
+      <div className={cls('collapse', searching && 'open')}>
+        <div className="collapse-inner">
+          <div className="search-bar card">
+            <Search size={17} className="muted" />
+            <input
+              ref={searchInputRef}
+              placeholder="搜索备注、分类、账户或金额"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button className="search-clear" onClick={() => setQuery('')} aria-label="清除">
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className={cls('collapse', !query && 'open')}>
+        <div className="collapse-inner home-overview">
+          {/* 深海青玉液态玻璃主卡 */}
+          <section className="hero hero-home">
+            <div className="hero-top">
+              <div className="month-switch">
+                <button onClick={() => shift(-1)} aria-label="上个月">
+                  <ChevronLeft size={16} />
+                </button>
+                <button className="month-label" onClick={() => setMonthOpen(true)}>
+                  {dayjs(month + '-01').format('YYYY年M月')}
+                  <ChevronDown size={13} />
+                </button>
+                <button onClick={() => shift(1)} aria-label="下个月">
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+              {!isCurMonth ? (
+                <button className="hero-today" onClick={() => setMonth(thisMonth())}>
+                  回本月
+                </button>
+              ) : (
+                <span className="hero-badge">{monthTxs.length} 笔账单</span>
+              )}
+            </div>
+
+            <div className="hero-label">本月总支出</div>
+            <div className="hero-amount hero-amount-lg">
+              <Amount cents={mt.expense} currency={cur} />
+            </div>
+
+            <div className="hero-curve">
+              <SplineArea values={cumExpenseCurve} color="#E0F2FE" height={58} />
+            </div>
+
+            <div className="hero-pills">
+              <div className="hero-pill">
+                <span>本月收入</span>
+                <Amount cents={mt.income} currency={cur} className="hero-pill-val" />
+              </div>
+              <div className="hero-pill">
+                <span>本月结余</span>
+                <Amount cents={mt.balance} currency={cur} className="hero-pill-val" />
+              </div>
+            </div>
+          </section>
+
+          {/* 2 列柔和色相 Bento 洞察卡片 */}
+          <div className="bento-row">
+            <button className="bento bento-blue card" onClick={() => push('budget')}>
+              <div className="bento-head">
+                <span className="bento-tag">
+                  <Target size={13} /> 月预算
+                </span>
+              </div>
+              {budget && budget.amount > 0 ? (
+                <div className="bento-budget">
+                  <Donut
+                    size={54}
+                    thickness={6}
+                    items={[
+                      { value: Math.min(budget.spent, budget.amount), color: budgetRatio > 1 ? 'var(--expense)' : 'var(--accent)' },
+                      { value: Math.max(budget.amount - budget.spent, 0), color: 'transparent' },
+                    ]}
+                  >
+                    <small className="num">{Math.round(budgetRatio * 100)}%</small>
+                  </Donut>
+                  <div className="bento-budget-text">
+                    <small>{budget.spent > budget.amount ? '已超支' : '剩余可用'}</small>
+                    <Amount cents={Math.abs(budget.amount - budget.spent)} currency={cur} className={cls('bento-val', budgetRatio > 1 && 'neg')} />
+                  </div>
+                </div>
+              ) : (
+                <div className="bento-cta">
+                  <b>未设置</b>
+                  <span>轻点规划本月预算 →</span>
+                </div>
+              )}
+            </button>
+
+            <button className="bento bento-green card" onClick={() => setTab('stats')}>
+              <div className="bento-head">
+                <span className="bento-tag income">
+                  <TrendingUp size={13} /> 储蓄率
+                </span>
+              </div>
+              <div className="bento-rate">
+                <b className="num">{saveRate !== null ? `${saveRate}%` : '—'}</b>
+                <span>{mt.income > 0 ? `净存 ${cur}${fmt(Math.max(0, mt.balance), { decimals: false })}` : '查看收支趋势 →'}</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="filter-row">
+        <Segmented value={filter} options={FILTERS} onChange={setFilter} className="seg-filter" />
+        {query && <span className="muted small">找到 {list.length} 条</span>}
+      </div>
+
+      {groups.length === 0 ? (
+        <Empty
+          text={query ? '没有找到相关记录' : '这个月还没有记账'}
+          action={
+            !query && (
+              <button className="btn btn-primary" onClick={() => openEntry()}>
+                记一笔
+              </button>
+            )
+          }
+        />
+      ) : (
+        <>
+          {groups.slice(0, limit).map((g) => (
+            <section key={g.date} className="day card">
+              <div className="day-head">
+                <span>{dayLabel(g.date)}</span>
+                <span className="day-sum num">
+                  {g.expense > 0 && <>支 {fmt(g.expense)}</>}
+                  {g.income > 0 && <>　收 {fmt(g.income)}</>}
+                </span>
+              </div>
+              {g.items.map((t) => (
+                <TxItem key={t.id} tx={t} onClick={() => openEntry({ tx: t })} />
+              ))}
+            </section>
+          ))}
+          {groups.length > limit && (
+            <button className="btn btn-ghost block" onClick={() => setLimit(limit + 40)}>
+              加载更多
+            </button>
+          )}
+        </>
+      )}
+
+      <MonthPickerSheet
+        open={monthOpen}
+        value={month}
+        activeMonths={activeMonths}
+        onChange={setMonth}
+        onClose={() => setMonthOpen(false)}
+      />
+    </div>
+  );
+}
