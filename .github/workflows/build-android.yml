@@ -1,0 +1,80 @@
+name: Build Android Only
+
+on:
+  push:
+    tags: ['android-*']
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Rust (Android aarch64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Configure pre-installed Android SDK & NDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          NDK="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$SDK"/ndk/* | sort -V | tail -n 1)}"
+          echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
+          echo "NDK_HOME=$NDK" >> $GITHUB_ENV
+
+      - name: Install frontend dependencies & generate icons
+        run: |
+          npm ci
+          npx tauri icon app-icon.png
+
+      - name: Initialize & build Android APK
+        run: |
+          npx tauri android init --ci
+          STRINGS="src-tauri/gen/android/app/src/main/res/values/strings.xml"
+          if [ -f "$STRINGS" ]; then
+            sed -i 's/<string name="app_name">[^<]*<\/string>/<string name="app_name">流光记账<\/string>/' "$STRINGS"
+          fi
+          npx tauri android build --apk --target aarch64
+
+      - name: Sign APK for direct installation
+        run: |
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          echo "Found APK: $APK"
+          keytool -genkeypair -v \
+            -keystore test.keystore \
+            -storepass android123 \
+            -keypass android123 \
+            -alias lumen \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=LumenLedger, OU=Dev, O=Lumen, L=CN, S=CN, C=CN"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks test.keystore \
+            --ks-pass pass:android123 \
+            --key-pass pass:android123 \
+            --out LumenLedger-Android.apk \
+            aligned.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumenLedger-Android-APK
+          path: LumenLedger-Android.apk
+          retention-days: 30
