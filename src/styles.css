@@ -2035,7 +2035,7 @@ button:disabled {
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 16px 16px calc(var(--safe-bottom) + var(--kb, 0px) + 28px);
+  padding: 16px 16px calc(var(--safe-bottom) + var(--kb, 0px) + var(--kb-fallback, 0px) + 28px);
   max-width: 520px;
   width: 100%;
   margin: 0 auto;
@@ -2203,10 +2203,13 @@ button:disabled {
   left: 0;
   right: 0;
   height: var(--vv-h, 100dvh);
+  padding-bottom: var(--kb-fallback, 0px);
+  box-sizing: border-box;
   z-index: 60;
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  transition: padding-bottom 0.2s var(--ease);
 }
 .sheet-backdrop {
   position: absolute;
@@ -2221,8 +2224,8 @@ button:disabled {
   position: relative;
   width: 100%;
   max-width: 520px;
-  max-height: 92%;
-  overflow-x: hidden;
+  max-height: min(92%, calc(100% - 12px));
+  overflow: hidden;
   background: var(--surface-solid);
   backdrop-filter: blur(44px) saturate(210%);
   -webkit-backdrop-filter: blur(44px) saturate(210%);
@@ -2270,10 +2273,21 @@ button:disabled {
   font-weight: 700;
 }
 .sheet-body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 16px calc(var(--safe-bottom) + 20px);
+  padding: 4px 16px calc(var(--safe-bottom) + 28px);
+}
+html.kbd-open .sheet-body {
+  padding-bottom: 36px;
+}
+input,
+textarea {
+  scroll-margin-block: 32px;
 }
 .sheet-list {
   margin: 0 -16px;

@@ -46,6 +46,7 @@ jobs:
       - name: Initialize & build Android APK
         run: |
           npx tauri android init --ci
+          node scripts/patch-android-ime.mjs
           STRINGS="src-tauri/gen/android/app/src/main/res/values/strings.xml"
           if [ -f "$STRINGS" ]; then
             sed -i 's/<string name="app_name">[^<]*<\/string>/<string name="app_name">流光记账<\/string>/' "$STRINGS"

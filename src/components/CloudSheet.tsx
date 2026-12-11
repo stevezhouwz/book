@@ -23,6 +23,7 @@ export function CloudSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const [lockSec, setLockSec] = useState(() => getAuthLockRemaining());
   const [nick, setNick] = useState(settings.nickname || '流光记账用户');
   const fileRef = useRef<HTMLInputElement>(null);
+  const pwdRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -219,17 +220,32 @@ export function CloudSheet({ open, onClose }: { open: boolean; onClose: () => vo
                 value={email}
                 placeholder="name@example.com"
                 autoComplete="email"
+                enterKeyHint="next"
                 onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    pwdRef.current?.focus();
+                  }
+                }}
               />
             </label>
             <label className="field">
               <span>密码（至少 6 位）</span>
               <input
+                ref={pwdRef}
                 type="password"
                 value={password}
                 placeholder="请输入密码"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                enterKeyHint="go"
                 onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !busy && lockSec <= 0) {
+                    e.preventDefault();
+                    handleAuth();
+                  }
+                }}
               />
             </label>
             <button className="btn btn-primary block" disabled={busy || lockSec > 0} onClick={handleAuth}>

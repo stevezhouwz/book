@@ -71,57 +71,125 @@ function useAutoLock() {
   }, []);
 }
 
+function isTextInput(el: Element | null): el is HTMLElement {
+  if (!el) return false;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  const t = ((el as HTMLInputElement).type || 'text').toLowerCase();
+  return !['checkbox', 'radio', 'file', 'range', 'button', 'submit', 'reset', 'hidden', 'color'].includes(t);
+}
+
 function useKeyboardAvoid() {
   useEffect(() => {
     const vv = window.visualViewport;
+    const isTouch = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
+    let baseH = Math.max(window.innerHeight, vv?.height ?? 0);
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const getVvH = () => Math.round(vv?.height ?? window.innerHeight);
+    const getVvTop = () => Math.round(vv?.offsetTop ?? 0);
+
     const sync = () => {
-      if (!vv) return;
-      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const h = getVvH();
+      const top = getVvTop();
+      const active = document.activeElement;
+      if (!isTextInput(active) && h > baseH - 40) {
+        baseH = Math.max(baseH, h, window.innerHeight);
+      }
+      const kbFromInner = Math.max(0, Math.round(window.innerHeight - h - top));
+      const kbFromBase = Math.max(0, Math.round(baseH - h));
+      const kb = Math.max(kbFromInner, kbFromBase);
       const root = document.documentElement.style;
       root.setProperty('--kb', `${kb}px`);
-      root.setProperty('--vv-h', `${Math.round(vv.height)}px`);
-      root.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`);
+      root.setProperty('--vv-h', `${h}px`);
+      root.setProperty('--vv-top', `${top}px`);
+      if (kb >= 80) {
+        // 视口已真实缩小时，关闭兜底垫高避免双重留白
+        root.setProperty('--kb-fallback', '0px');
+      }
+      return kb;
     };
+
     const resetScroll = () => {
       if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
       document.documentElement.scrollLeft = 0;
       document.documentElement.scrollTop = 0;
     };
+
     const scrollEl = (el: HTMLElement) => {
       sync();
-      el.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+      const container = el.closest('.sheet-body, .page-body, .screen') as HTMLElement | null;
+      if (container) {
+        const er = el.getBoundingClientRect();
+        const cr = container.getBoundingClientRect();
+        const target = container.scrollTop + (er.top - cr.top) - (cr.height - er.height) * 0.42;
+        container.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+      } else {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      }
     };
+
     const onFocusIn = (e: FocusEvent) => {
       const el = e.target as HTMLElement | null;
-      if (!el || !el.matches('input, textarea')) return;
-      setTimeout(() => scrollEl(el), 60);
-      setTimeout(() => scrollEl(el), 220);
-      setTimeout(() => scrollEl(el), 400);
+      if (!isTextInput(el)) return;
+      document.documentElement.classList.add('kbd-open');
+      clearTimeout(fallbackTimer);
+      setTimeout(() => scrollEl(el), 80);
+      setTimeout(() => scrollEl(el), 260);
+      fallbackTimer = setTimeout(() => {
+        if (!isTextInput(document.activeElement)) return;
+        const kb = sync();
+        // 部分安卓 WebView 弹出软键盘不缩放视口，自动启用兜底抬升，确保输入框可见且可滑动
+        if (isTouch && kb < 80) {
+          document.documentElement.style.setProperty('--kb-fallback', 'min(330px, 44dvh)');
+          setTimeout(() => scrollEl(el), 60);
+        } else {
+          scrollEl(el);
+        }
+      }, 320);
     };
+
     const onFocusOut = () => {
+      clearTimeout(fallbackTimer);
       setTimeout(() => {
-        const active = document.activeElement as HTMLElement | null;
-        if (!active || !active.matches('input, textarea')) {
+        const active = document.activeElement;
+        if (!isTextInput(active)) {
+          document.documentElement.classList.remove('kbd-open');
+          document.documentElement.style.setProperty('--kb-fallback', '0px');
           resetScroll();
         }
         sync();
       }, 140);
     };
+
     const onVvResize = () => {
       sync();
       const active = document.activeElement as HTMLElement | null;
-      if (active && active.matches('input, textarea')) {
-        active.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+      if (isTextInput(active)) {
+        scrollEl(active);
       }
     };
+
+    const onOrient = () => {
+      setTimeout(() => {
+        baseH = Math.max(window.innerHeight, vv?.height ?? 0);
+        sync();
+      }, 250);
+    };
+
     sync();
     vv?.addEventListener('resize', onVvResize);
     vv?.addEventListener('scroll', sync);
+    window.addEventListener('resize', onVvResize);
+    window.addEventListener('orientationchange', onOrient);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     return () => {
+      clearTimeout(fallbackTimer);
       vv?.removeEventListener('resize', onVvResize);
       vv?.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', onVvResize);
+      window.removeEventListener('orientationchange', onOrient);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
     };
