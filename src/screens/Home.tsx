@@ -3,8 +3,7 @@ import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Sear
 import dayjs from 'dayjs';
 import { useApp } from '../lib/store';
 import { budgetStatus, groupByDay, netExpense, totals } from '../lib/stats';
-import { cls, compact, dayLabel, fmt, thisMonth, uid } from '../lib/utils';
-import { buildDemoData } from '../lib/demo';
+import { cls, compact, dayLabel, fmt, thisMonth } from '../lib/utils';
 import { TxItem, useLookups } from '../components/TxItem';
 import { Empty, Segmented } from '../components/ui';
 import { Amount } from '../components/Amount';
@@ -37,8 +36,6 @@ export function Home() {
   const currentLedgerId = useApp((s) => s.settings.currentLedgerId || 'default');
   const openEntry = useApp((s) => s.openEntry);
   const updateSettings = useApp((s) => s.updateSettings);
-  const appendData = useApp((s) => s.appendData);
-  const toast = useApp((s) => s.toast);
   const push = useApp((s) => s.push);
   const setTab = useApp((s) => s.setTab);
   const { cat, acc } = useLookups();
@@ -114,15 +111,6 @@ export function Home() {
   const groups = useMemo(() => groupByDay(list), [list]);
 
   const shift = (n: number) => setMonth(dayjs(month + '-01').add(n, 'month').format('YYYY-MM'));
-  const loadDemo = async () => {
-    const demo = buildDemoData(data, currentLedgerId);
-    await appendData({
-      transactions: demo.transactions,
-      budgets: demo.addBudget ? [{ id: uid(), categoryId: null, amount: 500000 }] : [],
-    });
-    updateSettings({ templates: demo.templates });
-    toast(`已填充 ${demo.transactions.length} 笔示例账单与 3 个快捷模板`, 'success');
-  };
   const isCurMonth = month === thisMonth();
   const saveRate = mt.income > 0 ? Math.max(0, Math.round((mt.balance / mt.income) * 100)) : null;
   const budgetRatio = budget && budget.amount > 0 ? budget.spent / budget.amount : 0;
@@ -352,14 +340,9 @@ export function Home() {
           text={query ? '没有找到相关记录' : '这个月还没有记账'}
           action={
             !query && (
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-                <button className="btn btn-primary" onClick={() => openEntry()}>
-                  记一笔
-                </button>
-                <button className="btn btn-ghost" onClick={loadDemo}>
-                  填充演示数据
-                </button>
-              </div>
+              <button className="btn btn-primary" onClick={() => openEntry()}>
+                记一笔
+              </button>
             )
           }
         />

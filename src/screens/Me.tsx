@@ -84,7 +84,7 @@ export function Me() {
       </Group>
 
       <Group>
-        <Row icon="info" color="#787570" title="关于" value="v1.0.4" onClick={() => toast('流光记账 v1.0.4 · 数据保存于本机并支持云端同步', 'info')} />
+        <Row icon="info" color="#787570" title="关于" value="v1.0.5" onClick={() => toast('流光记账 v1.0.5 · 数据保存于本机并支持云端同步', 'info')} />
       </Group>
       <p className="foot-note">
         {cloudSession ? '数据已加密保存于本机并自动同步至云端账号' : '未登录时数据仅保存在本机，登录后可多设备同步'}
