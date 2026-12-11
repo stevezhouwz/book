@@ -4272,3 +4272,35 @@ textarea {
   max-height: 220px;
   overflow-y: auto;
 }
+
+/* ========= 历史备注智能联想条 ========= */
+.note-suggest {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 18px 2px 0;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+}
+.note-suggest::-webkit-scrollbar {
+  display: none;
+}
+.qtag-hist {
+  background: var(--accent-soft);
+  color: var(--text);
+  border: 1px solid rgba(29, 78, 216, 0.18);
+  font-weight: 500;
+}
+.qtag-hist mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
+}
+:root[data-theme='dark'] .qtag-hist {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(147, 197, 253, 0.24);
+}
+:root[data-theme='dark'] .qtag-hist mark {
+  color: #93c5fd;
+}

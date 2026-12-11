@@ -85,6 +85,44 @@ function EntryForm({ req }: { req: EntryReq }) {
   const subMenuChildren = subParentId ? cats.filter((c) => c.parentId === subParentId) : [];
   const curLedger = data.ledgers.find((l) => l.id === ledgerId) ?? data.ledgers[0];
 
+  /** 基于历史账单的备注智能联想（输入关键词如「晚饭」时自动带出「晚饭麦当劳」） */
+  const noteSuggestions = useMemo(() => {
+    const map = new Map<string, { text: string; sameType: boolean; count: number; lastAt: number }>();
+    for (const t of data.transactions) {
+      const txt = t.note.trim();
+      if (!txt) continue;
+      const prev = map.get(txt);
+      const same = t.type === type;
+      if (prev) {
+        prev.count += 1;
+        if (same) prev.sameType = true;
+        if (t.createdAt > prev.lastAt) prev.lastAt = t.createdAt;
+      } else {
+        map.set(txt, { text: txt, sameType: same, count: 1, lastAt: t.createdAt });
+      }
+    }
+    const q = note.trim().toLowerCase();
+    const all = [...map.values()];
+    if (!q) {
+      return all
+        .filter((x) => x.sameType)
+        .sort((a, b) => b.count - a.count || b.lastAt - a.lastAt)
+        .slice(0, 6)
+        .map((x) => x.text);
+    }
+    return all
+      .filter((x) => x.text.toLowerCase().includes(q) && x.text.toLowerCase() !== q)
+      .sort((a, b) => {
+        const aPre = a.text.toLowerCase().startsWith(q) ? 1 : 0;
+        const bPre = b.text.toLowerCase().startsWith(q) ? 1 : 0;
+        if (aPre !== bPre) return bPre - aPre;
+        if (a.sameType !== b.sameType) return a.sameType ? -1 : 1;
+        return b.count - a.count || b.lastAt - a.lastAt;
+      })
+      .slice(0, 8)
+      .map((x) => x.text);
+  }, [data.transactions, type, note]);
+
   const hasOp = /^-?\d+(\.\d+)?[+-]\d/.test(expr);
   const amount = evalExpr(expr);
 
@@ -417,6 +455,37 @@ function EntryForm({ req }: { req: EntryReq }) {
               清空
             </button>
           )}
+        </div>
+      )}
+
+      {noteFocused && noteSuggestions.length > 0 && (
+        <div className="note-suggest" role="listbox" aria-label="历史备注联想">
+          {noteSuggestions.map((s) => {
+            const q = note.trim();
+            const idx = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1;
+            return (
+              <button
+                key={s}
+                type="button"
+                className="qtag qtag-hist"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  haptic(6);
+                  setNote(s);
+                }}
+              >
+                {idx >= 0 ? (
+                  <>
+                    {s.slice(0, idx)}
+                    <mark>{s.slice(idx, idx + q.length)}</mark>
+                    {s.slice(idx + q.length)}
+                  </>
+                ) : (
+                  s
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 
