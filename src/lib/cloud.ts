@@ -163,19 +163,22 @@ export async function cloudUpload(
   const s = await refreshSession(session);
   const updatedAt = new Date().toISOString();
   const bodyPayload = profile ? { ...payload, profile } : payload;
+  const bodyStr = JSON.stringify({
+    user_id: s.user.id,
+    payload: bodyPayload,
+    updated_at: updatedAt,
+  });
   const res = await fetch(`${SUPABASE_URL}/rest/v1/ledger_backups?on_conflict=user_id`, {
     method: 'POST',
+    // 小于 60KB 时启用 keepalive，切后台或关闭页面也能完成同步写入
+    keepalive: bodyStr.length < 60_000,
     headers: {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${s.accessToken}`,
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates',
     },
-    body: JSON.stringify({
-      user_id: s.user.id,
-      payload: bodyPayload,
-      updated_at: updatedAt,
-    }),
+    body: bodyStr,
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

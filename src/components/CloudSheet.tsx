@@ -14,7 +14,7 @@ export function CloudSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const lastSyncAt = useApp((s) => s.lastSyncAt);
   const settings = useApp((s) => s.settings);
   const txCount = useApp((s) => s.data.transactions.length);
-  const { setCloudSession, syncNow, updateSettings, confirm, toast } = useApp.getState();
+  const { setCloudSession, syncNow, flushSync, updateSettings, confirm, toast } = useApp.getState();
 
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
@@ -136,10 +136,15 @@ export function CloudSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const logout = async () => {
     const ok = await confirm({
       title: '退出云同步账号？',
-      message: '退出后本地账单数据仍会保留在当前设备上。',
-      okText: '退出登录',
+      message: '退出前将自动把最新本地数据同步到云端，退出后本地账单仍会保留在当前设备上。',
+      okText: '同步并退出',
     });
     if (!ok) return;
+    try {
+      await flushSync();
+    } catch {
+      // 即使离线也允许退出
+    }
     setCloudSession(null);
     toast('已退出账号');
   };

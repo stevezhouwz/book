@@ -73,6 +73,7 @@ interface AppState {
   setLocked(v: boolean): void;
   setCloudSession(s: CloudSession | null): void;
   syncNow(mode: 'upload' | 'download' | 'merge'): Promise<void>;
+  flushSync(): Promise<void>;
 
   saveLedger(l: Ledger): void;
   deleteLedger(id: string): boolean;
@@ -99,13 +100,42 @@ export const useApp = create<AppState>((set, get) => {
       console.error(e);
       get().toast('保存失败：' + String(e?.message ?? e), 'error');
     });
+  const DIRTY_KEY = 'lumen.cloud.dirty';
+  const markDirty = () => {
+    try {
+      localStorage.setItem(DIRTY_KEY, '1');
+    } catch {
+      // ignore
+    }
+  };
+  const clearDirty = () => {
+    try {
+      localStorage.removeItem(DIRTY_KEY);
+    } catch {
+      // ignore
+    }
+  };
+  const isDirty = () => {
+    try {
+      return localStorage.getItem(DIRTY_KEY) === '1';
+    } catch {
+      return false;
+    }
+  };
+
   const scheduleSync = () => {
     const s = get().cloudSession;
     if (!s) return;
+    markDirty();
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
-      get().syncNow('upload').catch(() => {});
-    }, 1500);
+      get()
+        .syncNow('upload')
+        .then(clearDirty)
+        .catch(() => {
+          // 保留 dirty 标记，待网络恢复或下次切后台/启动时自动补传
+        });
+    }, 400);
   };
   const put = (t: Table, row: object) => {
     write(storage?.put(t, row));
@@ -122,7 +152,7 @@ export const useApp = create<AppState>((set, get) => {
     if (tx.type !== 'expense' || !d.budgets.length) return;
     const ym = tx.date.slice(0, 7);
     if (ym !== dayjs().format('YYYY-MM')) return;
-    const st = budgetStatus(d, ym);
+    const st = budgetStatus(d, ym, tx.ledgerId || 'default');
     const cur = get().settings.currency;
     const lines = [st.cats.find((c) => c.categoryId === tx.categoryId), st.total];
     for (const l of lines) {
@@ -199,6 +229,14 @@ export const useApp = create<AppState>((set, get) => {
         }
         set({ ready: true, data, settings, locked: settings.lockEnabled && !!settings.patternHash });
         if (txs.length) setTimeout(() => get().toast(`已自动记录 ${txs.length} 笔周期账单`, 'success'), 600);
+        // 已登录时：若有未上传的本地脏数据则优先补传，否则静默双向合并确保多端一致
+        if (get().cloudSession) {
+          if (isDirty() || txs.length > 0) {
+            get().flushSync().catch(() => {});
+          } else {
+            get().syncNow('merge').catch(() => {});
+          }
+        }
       } catch (e) {
         console.error(e);
         set({ error: String((e as Error)?.message ?? e) });
@@ -248,6 +286,7 @@ export const useApp = create<AppState>((set, get) => {
       try {
         if (mode === 'upload') {
           const res = await cloudUpload(s, get().data, curProfile());
+          clearDirty();
           localStorage.setItem('lumen.cloud.lastSync', res.updatedAt);
           set({ cloudSession: res.session, lastSyncAt: res.updatedAt });
         } else {
@@ -300,6 +339,15 @@ export const useApp = create<AppState>((set, get) => {
       } finally {
         set({ syncing: false });
       }
+    },
+    async flushSync() {
+      const s = get().cloudSession;
+      if (!s) return;
+      if (!syncTimer && !isDirty()) return;
+      clearTimeout(syncTimer);
+      syncTimer = undefined;
+      await get().syncNow('upload');
+      clearDirty();
     },
 
     saveLedger(l) {
