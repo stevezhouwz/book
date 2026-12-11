@@ -1,8 +1,8 @@
 {
-  "version": "1.0.5",
+  "version": "1.0.6",
   "publishedAt": "2026-12-11",
-  "notes": "1. 升级 Liquid Glass 液态玻璃厚透镜折射与指针追随高光\n2. 优化 Android/iOS 软键盘避让与全弹窗 GPU 丝滑动画\n3. 新增全局隐私小眼睛、收支日历、快捷模板、待报销与退款抵扣\n4. 支持负数金额输入与多账本独立预算",
-  "androidUrl": "https://github.com/stevezhouwz/book/releases/download/v1.0.5/LumenLedger-Android.apk",
-  "iosUrl": "https://github.com/stevezhouwz/book/releases/tag/v1.0.5",
-  "releaseUrl": "https://github.com/stevezhouwz/book/releases/tag/v1.0.5"
+  "notes": "1. 新增 App 内自动/手动检查更新与公开直链下载\n2. 新增历史备注智能联想（输入关键词自动带出历史完整备注）\n3. 修复新增账单后立即退出/切后台可能未同步云端的问题，新增脏标记自动补传与保活写入\n4. 升级 Liquid Glass 液态玻璃厚透镜折射与指针追随高光",
+  "androidUrl": "https://github.com/stevezhouwz/book/releases/download/v1.0.6/LumenLedger-Android.apk",
+  "iosUrl": "https://github.com/stevezhouwz/book/releases/tag/v1.0.6",
+  "releaseUrl": "https://github.com/stevezhouwz/book/releases/tag/v1.0.6"
 }
