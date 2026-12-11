@@ -4240,3 +4240,35 @@ textarea {
   color: var(--muted);
   margin-left: 4px;
 }
+
+/* ========= 应用更新弹窗 ========= */
+.update-dialog {
+  text-align: left;
+}
+.update-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.update-date {
+  margin: -4px 0 10px;
+}
+.update-notes {
+  white-space: pre-line;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-2);
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--fill);
+  margin-bottom: 18px;
+  max-height: 220px;
+  overflow-y: auto;
+}

@@ -1,4 +1,4 @@
-const CACHE = 'lumen-ledger-pwa-v19';
+const CACHE = 'lumen-ledger-pwa-v20';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -19,6 +19,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/version.json')) return;
 
   // HTML / 导航请求采用 Network-First，确保新版上线后立即生效，断网时回退缓存
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {

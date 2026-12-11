@@ -54,24 +54,42 @@ jobs:
           npx tauri android build --apk --target aarch64
 
       - name: Sign APK for direct installation
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
           echo "Found APK: $APK"
-          keytool -genkeypair -v \
-            -keystore test.keystore \
-            -storepass android123 \
-            -keypass android123 \
-            -alias lumen \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=LumenLedger, OU=Dev, O=Lumen, L=CN, S=CN, C=CN"
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" aligned.apk
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks test.keystore \
-            --ks-pass pass:android123 \
-            --key-pass pass:android123 \
-            --out LumenLedger-Android.apk \
-            aligned.apk
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            echo "Using persistent release keystore from GitHub Secrets"
+            echo "$KEYSTORE_B64" | base64 -d > release.keystore
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks release.keystore \
+              --ks-pass "pass:$KEYSTORE_PASS" \
+              --ks-key-alias "${KEY_ALIAS:-lumen}" \
+              --key-pass "pass:${KEY_PASS:-$KEYSTORE_PASS}" \
+              --out LumenLedger-Android.apk \
+              aligned.apk
+          else
+            echo "No persistent keystore configured; using temporary test.keystore"
+            keytool -genkeypair -v \
+              -keystore test.keystore \
+              -storepass android123 \
+              -keypass android123 \
+              -alias lumen \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=LumenLedger, OU=Dev, O=Lumen, L=CN, S=CN, C=CN"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks test.keystore \
+              --ks-pass pass:android123 \
+              --key-pass pass:android123 \
+              --out LumenLedger-Android.apk \
+              aligned.apk
+          fi
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4

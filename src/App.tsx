@@ -3,6 +3,8 @@ import { ArrowUp } from 'lucide-react';
 import { useApp, type Route } from './lib/store';
 import { TabBar } from './components/TabBar';
 import { ConfirmHost, ToastHost } from './components/Overlays';
+import { UpdateDialog } from './components/UpdateDialog';
+import { checkForUpdate, type ReleaseInfo } from './lib/updater';
 import { Logo } from './components/Logo';
 import { Home } from './screens/Home';
 import { Stats } from './screens/Stats';
@@ -218,6 +220,7 @@ export default function App() {
   const locked = useApp((s) => s.locked);
   const screenRef = useRef<HTMLElement>(null);
   const [showTop, setShowTop] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<ReleaseInfo | null>(null);
 
   useEffect(() => {
     setShowTop(false);
@@ -226,6 +229,18 @@ export default function App() {
   useEffect(() => {
     useApp.getState().init();
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => {
+      checkForUpdate(false)
+        .then((res) => {
+          if (res.hasUpdate && res.latest) setUpdateInfo(res.latest);
+        })
+        .catch(() => {});
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [ready]);
   useTheme();
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -289,6 +304,7 @@ export default function App() {
         <RouteView key={r.key} route={r} />
       ))}
       <EntrySheet />
+      <UpdateDialog info={updateInfo} onClose={() => setUpdateInfo(null)} />
       <ConfirmHost />
       <ToastHost />
       {locked && <LockScreen />}

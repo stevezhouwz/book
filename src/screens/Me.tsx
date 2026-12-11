@@ -6,6 +6,8 @@ import { Group, Row } from '../components/ui';
 import { Avatar } from '../components/Avatar';
 import { LedgerSheet } from '../components/LedgerSheet';
 import { CloudSheet } from '../components/CloudSheet';
+import { UpdateDialog } from '../components/UpdateDialog';
+import { APP_VERSION, checkForUpdate, type ReleaseInfo } from '../lib/updater';
 
 export function Me() {
   const data = useApp((s) => s.data);
@@ -17,6 +19,25 @@ export function Me() {
   const toast = useApp((s) => s.toast);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [cloudOpen, setCloudOpen] = useState(false);
+  const [checkingUpd, setCheckingUpd] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<ReleaseInfo | null>(null);
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpd) return;
+    setCheckingUpd(true);
+    try {
+      const res = await checkForUpdate(true);
+      if (res.hasUpdate && res.latest) {
+        setUpdateInfo(res.latest);
+      } else {
+        toast(`当前已是最新版本 v${APP_VERSION}`, 'success');
+      }
+    } catch (e) {
+      toast(String((e as Error)?.message ?? e), 'error');
+    } finally {
+      setCheckingUpd(false);
+    }
+  };
 
   const curLedger = data.ledgers.find((l) => l.id === (settings.currentLedgerId || 'default')) ?? data.ledgers[0];
 
@@ -84,13 +105,27 @@ export function Me() {
       </Group>
 
       <Group>
-        <Row icon="info" color="#787570" title="关于" value="v1.0.5" onClick={() => toast('流光记账 v1.0.5 · 数据保存于本机并支持云端同步', 'info')} />
+        <Row
+          icon="sparkles"
+          color="#2563EB"
+          title="检查更新"
+          value={checkingUpd ? '检查中…' : `v${APP_VERSION}`}
+          onClick={handleCheckUpdate}
+        />
+        <Row
+          icon="info"
+          color="#787570"
+          title="关于"
+          value={`v${APP_VERSION}`}
+          onClick={() => toast(`流光记账 v${APP_VERSION} · 数据保存于本机并支持云端同步`, 'info')}
+        />
       </Group>
       <p className="foot-note">
         {cloudSession ? '数据已加密保存于本机并自动同步至云端账号' : '未登录时数据仅保存在本机，登录后可多设备同步'}
       </p>
       <LedgerSheet open={ledgerOpen} onClose={() => setLedgerOpen(false)} />
       <CloudSheet open={cloudOpen} onClose={() => setCloudOpen(false)} />
+      <UpdateDialog info={updateInfo} onClose={() => setUpdateInfo(null)} />
     </div>
   );
 }
