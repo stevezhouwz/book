@@ -42,9 +42,6 @@ export function Assets() {
     <div className="screen-inner">
       <header className="screen-head">
         <h1>资产</h1>
-        <button className="icon-btn glass" onClick={() => setEditor('new')} aria-label="添加账户">
-          <Plus size={20} />
-        </button>
       </header>
 
       {/* 深翡翠海蓝液态玻璃净资产主卡 */}
@@ -52,7 +49,7 @@ export function Assets() {
         <div className="hero-top">
           <span className="hero-label">净资产</span>
           <button
-            className="hero-today"
+            className="hero-eye"
             aria-label={masked ? '显示金额' : '隐藏金额'}
             aria-pressed={masked}
             onClick={() => updateSettings({ hideAmounts: !masked })}
@@ -106,7 +103,7 @@ export function Assets() {
               <span>{g.title}</span>
               <Amount cents={sum} currency={cur} masked={masked} />
             </div>
-            <div className="acc-grid">
+            <div className={cls('acc-grid', list.length === 1 && 'single')}>
               {list.map((a) => {
                 const bal = balances[a.id] ?? 0;
                 const typeText = accountTypeLabel(a.type);
@@ -236,13 +233,27 @@ export function AccountEditor({ value, onClose }: { value: Account | 'new' | nul
           <input value={name} maxLength={16} placeholder="如：招商银行" onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
-          <span>{type === 'credit' ? '当前余额（欠款填负数）' : '当前余额'}</span>
-          <input
-            value={bal}
-            inputMode="decimal"
-            placeholder="0.00"
-            onChange={(e) => setBal(clampMoneyInput(e.target.value, true))}
-          />
+          <span>{type === 'credit' ? '当前余额（欠款可点 ± 切负数）' : '当前余额（支持负数）'}</span>
+          <div className="bal-sign-row">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm bal-sign-btn"
+              aria-label="切换正负号"
+              onClick={() => {
+                if (!bal) setBal('-');
+                else if (bal.startsWith('-')) setBal(bal.slice(1));
+                else setBal('-' + bal);
+              }}
+            >
+              ±
+            </button>
+            <input
+              value={bal}
+              inputMode="decimal"
+              placeholder="0.00"
+              onChange={(e) => setBal(clampMoneyInput(e.target.value, true))}
+            />
+          </div>
         </label>
         <div className="field">
           <span>类型</span>

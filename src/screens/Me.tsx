@@ -40,7 +40,7 @@ export function Me() {
                 : lastSyncAt
                   ? `${cloudSession.user.email} · ${dayjs(lastSyncAt).format('HH:mm')} 已同步`
                   : `${cloudSession.user.email} · 已开启云同步`
-              : '点击编辑资料或登录开启多端云同步'}
+              : '登录开启多端云同步'}
           </div>
         </div>
         {!cloudSession ? <span className="btn btn-primary btn-sm">登录</span> : <ChevronRight size={18} className="row-chev" />}

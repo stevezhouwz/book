@@ -16,13 +16,14 @@ export function SplineArea({
   const gid = useId().replace(/:/g, '');
   const w = 320;
   const h = height;
+  const padX = 8;
   const padY = 8;
   const n = values.length;
   if (n < 2) return null;
   const max = Math.max(...values, 1);
   const pts = values.map((v, i) => ({
-    x: (i / (n - 1)) * w,
-    y: h - padY - (v / max) * (h - padY * 2),
+    x: padX + (i / (n - 1)) * (w - padX * 2),
+    y: h - padY - (Math.max(0, v) / max) * (h - padY * 2),
   }));
 
   let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
@@ -32,7 +33,7 @@ export function SplineArea({
     const mx = ((p0.x + p1.x) / 2).toFixed(1);
     d += ` C ${mx} ${p0.y.toFixed(1)}, ${mx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
   }
-  const area = `${d} L ${w} ${h} L 0 ${h} Z`;
+  const area = `${d} L ${pts[pts.length - 1].x.toFixed(1)} ${h} L ${pts[0].x.toFixed(1)} ${h} Z`;
   const last = pts[pts.length - 1];
 
   return (
@@ -161,13 +162,14 @@ export function TrendLine({
   const gid = useId().replace(/:/g, '');
   const w = 320;
   const h = 128;
+  const padX = 8;
   const padY = 14;
   const vals = points.map((p) => p.value);
   const min = Math.min(...vals, 0);
   const max = Math.max(...vals, 1);
   const span = Math.max(max - min, 1);
   const coords = points.map((p, i) => ({
-    x: points.length > 1 ? (i / (points.length - 1)) * w : w / 2,
+    x: points.length > 1 ? padX + (i / (points.length - 1)) * (w - padX * 2) : w / 2,
     y: h - padY - ((p.value - min) / span) * (h - padY * 2),
   }));
 

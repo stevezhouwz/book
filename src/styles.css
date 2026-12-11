@@ -3886,11 +3886,11 @@ textarea {
   gap: 6px;
 }
 .hero-eye {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.16);
   color: #fff;
   display: grid;
   place-items: center;
@@ -4114,4 +4114,83 @@ textarea {
   color: var(--text);
   font-size: 14px;
   outline: none;
+}
+
+/* ========= 全局 UI 细节打磨补丁 ========= */
+/* 回到顶部按钮移至左下角，避免遮挡右侧金额列 */
+.to-top {
+  left: 16px !important;
+  right: auto !important;
+}
+/* 资产单卡片占满整行，消除右侧孤立留白 */
+.acc-grid.single {
+  grid-template-columns: 1fr;
+}
+/* 账户余额正负号切换 */
+.bal-sign-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bal-sign-btn {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 700;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.bal-sign-row input {
+  flex: 1;
+  min-width: 0;
+}
+/* 统一增大触控热区（仅作用于左右箭头按钮，不影响中间月份文字按钮） */
+.month-switch button:not(.month-label) {
+  width: 30px !important;
+  height: 30px !important;
+}
+.cal-nav-btn {
+  width: 32px;
+  height: 32px;
+}
+.tpl-pill-del {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-left: 1px solid var(--line);
+}
+/* 记账页紧凑金额区，让下方分类网格完整展示 3 行 */
+.entry-amount {
+  padding: 0 8px 2px;
+}
+.entry-expr {
+  height: 15px;
+}
+.entry-value {
+  font-size: 32px;
+}
+/* 区分功能操作按钮（报销/退款/存模板）与普通备注标签 */
+.qtag-feature {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  border: 1px solid rgba(29, 78, 216, 0.16);
+}
+/* 横向滚动条右侧柔和渐隐提示 */
+.acc-filter-bar,
+.quick-notes,
+.tpl-bar {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+  padding-right: 18px;
+}
+/* 统计分类标题环比说明 */
+.title-hint {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 4px;
 }

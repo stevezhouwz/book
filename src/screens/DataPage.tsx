@@ -6,6 +6,8 @@ import { Group, PageShell, Progress, Row } from '../components/ui';
 import { parseBillFile, parseJSON, toCSV, toJSON } from '../lib/backup';
 import { openBinaryFile, openTextFile, saveTextFile } from '../lib/platform';
 import { defaultAccounts, defaultCategories, defaultLedgers } from '../lib/defaults';
+import { buildDemoData } from '../lib/demo';
+import { uid } from '../lib/utils';
 
 interface ImportProgress {
   pct: number;
@@ -154,6 +156,23 @@ export function DataPage() {
           title="微信 / 支付宝 / CSV 账单导入"
           sub="支持微信 .xlsx/.csv、支付宝 .csv（自动识别编码与去重）"
           onClick={importBill}
+        />
+        <Row
+          icon="sparkles"
+          color="#7C658C"
+          title="填充演示数据"
+          sub="生成 19 笔日常账单（含待报销/退款/二级分类）与 3 个模板"
+          onClick={() =>
+            run(async () => {
+              const demo = buildDemoData(data, currentLedgerId);
+              await appendData({
+                transactions: demo.transactions,
+                budgets: demo.addBudget ? [{ id: uid(), categoryId: null, amount: 500000 }] : [],
+              });
+              useApp.getState().updateSettings({ templates: demo.templates });
+              toast(`已填充 ${demo.transactions.length} 笔演示账单与 3 个快捷模板`, 'success');
+            })
+          }
         />
       </Group>
       <p className="page-tip">

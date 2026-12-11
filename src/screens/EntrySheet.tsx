@@ -85,7 +85,7 @@ function EntryForm({ req }: { req: EntryReq }) {
   const subMenuChildren = subParentId ? cats.filter((c) => c.parentId === subParentId) : [];
   const curLedger = data.ledgers.find((l) => l.id === ledgerId) ?? data.ledgers[0];
 
-  const hasOp = /\d[+-]\d/.test(expr);
+  const hasOp = /^-?\d+(\.\d+)?[+-]\d/.test(expr);
   const amount = evalExpr(expr);
 
   const press = (k: string) => {
@@ -93,7 +93,9 @@ function EntryForm({ req }: { req: EntryReq }) {
     setExpr((prev) => {
       if (k === 'del') return prev.slice(0, -1);
       if (k === '+' || k === '-') {
-        if (!prev) return prev;
+        // 允许直接以负号开头输入负数金额（如 -50 用于冲销/亏损）
+        if (!prev) return k === '-' ? '-' : prev;
+        if (prev === '-') return k === '+' ? '' : prev;
         if (/[+-]$/.test(prev)) return prev.slice(0, -1) + k;
         if (/\.$/.test(prev)) prev = prev.slice(0, -1);
         return prev + k;
@@ -112,10 +114,11 @@ function EntryForm({ req }: { req: EntryReq }) {
 
   const save = (again: boolean) => {
     if (hasOp) {
-      setExpr(amount > 0 ? centsToInput(amount) : '');
+      setExpr(amount !== 0 ? centsToInput(amount) : '');
       return;
     }
-    if (amount <= 0) return toast('请输入金额', 'warn');
+    if (amount === 0) return toast('请输入非零金额', 'warn');
+    if (type === 'transfer' && amount < 0) return toast('转账金额需为正数', 'warn');
     if (!accId) return toast('请先添加一个账户', 'warn');
     if (type === 'transfer' && (!toId || toId === accId)) return toast('请选择不同的转出 / 转入账户', 'warn');
     if (type !== 'transfer' && !effCat) return toast('请选择分类', 'warn');
@@ -160,7 +163,7 @@ function EntryForm({ req }: { req: EntryReq }) {
   };
 
   const saveAsTemplate = () => {
-    if (amount <= 0) return toast('请先输入金额再存为模板', 'warn');
+    if (amount === 0) return toast('请先输入金额再存为模板', 'warn');
     const name = (note.trim() || effCatObj?.name || (type === 'transfer' ? '快捷转账' : '快捷账单')).slice(0, 10);
     const tpl: TxTemplate = {
       id: uid(),

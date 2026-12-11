@@ -1,7 +1,8 @@
 import type { DataSet, Transaction } from './types';
 
-/** 计算单笔支出的净支出金额（扣除已退款部分） */
+/** 计算单笔支出的净支出金额（扣除已退款部分；负数支出原样保留用于冲销） */
 export function netExpense(t: Transaction): number {
+  if (t.amount < 0) return t.amount;
   return Math.max(0, t.amount - (t.refundAmount ?? 0));
 }
 

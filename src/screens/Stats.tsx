@@ -8,6 +8,7 @@ import { Sheet } from '../components/Sheet';
 import { TxItem, useLookups } from '../components/TxItem';
 import { Amount } from '../components/Amount';
 import { CatIcon } from '../lib/icons';
+import { netExpense } from '../lib/stats';
 import { WEEK, cls, compact, fmt } from '../lib/utils';
 
 type Period = 'week' | 'month' | 'year' | 'all';
@@ -111,7 +112,7 @@ export function Stats() {
   let expense = 0;
   let income = 0;
   for (const t of periodTxs) {
-    if (t.type === 'expense') expense += t.amount;
+    if (t.type === 'expense') expense += netExpense(t);
     else if (t.type === 'income') income += t.amount;
   }
   const balance = income - expense;
@@ -140,7 +141,7 @@ export function Stats() {
       for (const t of periodTxs) {
         const b = map.get(t.date.slice(0, 10));
         if (!b) continue;
-        if (t.type === 'expense') b.expense += t.amount;
+        if (t.type === 'expense') b.expense += netExpense(t);
         else if (t.type === 'income') b.income += t.amount;
       }
     } else if (period === 'month') {
@@ -152,7 +153,7 @@ export function Stats() {
       for (const t of periodTxs) {
         const b = map.get(t.date.slice(0, 10));
         if (!b) continue;
-        if (t.type === 'expense') b.expense += t.amount;
+        if (t.type === 'expense') b.expense += netExpense(t);
         else if (t.type === 'income') b.income += t.amount;
       }
     } else if (period === 'year') {
@@ -164,7 +165,7 @@ export function Stats() {
       for (const t of periodTxs) {
         const b = map.get(t.date.slice(0, 7));
         if (!b) continue;
-        if (t.type === 'expense') b.expense += t.amount;
+        if (t.type === 'expense') b.expense += netExpense(t);
         else if (t.type === 'income') b.income += t.amount;
       }
     } else {
@@ -173,7 +174,7 @@ export function Stats() {
       for (const t of periodTxs) {
         const b = map.get(t.date.slice(0, 4));
         if (!b) continue;
-        if (t.type === 'expense') b.expense += t.amount;
+        if (t.type === 'expense') b.expense += netExpense(t);
         else if (t.type === 'income') b.income += t.amount;
       }
     }
@@ -186,7 +187,10 @@ export function Stats() {
     label: b.label,
     value: barKind === 'expense' ? b.expense : barKind === 'income' ? b.income : b.balance,
   }));
-  const barAvg = Math.round(barData.reduce((s, d) => s + Math.abs(d.value), 0) / Math.max(barData.length, 1));
+  // 与上方「日均/月均支出」保持一致口径（按已过天数/月数求均）
+  const barAvg = Math.round(
+    (barKind === 'expense' ? expense : barKind === 'income' ? income : balance) / Math.max(divisor, 1),
+  );
   const barColor =
     barKind === 'expense' ? 'var(--bar-expense)' : barKind === 'income' ? 'var(--bar-income)' : 'var(--income)';
 
@@ -212,7 +216,7 @@ export function Stats() {
     let idx = 0;
 
     const applyTx = (t: (typeof sorted)[0]) => {
-      if (t.type === 'expense') baseBal.set(t.accountId, (baseBal.get(t.accountId) ?? 0) - t.amount);
+      if (t.type === 'expense') baseBal.set(t.accountId, (baseBal.get(t.accountId) ?? 0) - netExpense(t));
       else if (t.type === 'income') baseBal.set(t.accountId, (baseBal.get(t.accountId) ?? 0) + t.amount);
       else {
         baseBal.set(t.accountId, (baseBal.get(t.accountId) ?? 0) - t.amount);
@@ -246,7 +250,8 @@ export function Stats() {
 
   // 分类占比（支持一级分类聚合 / 二级分类细化 + 环比）
   const catList = useMemo(() => periodTxs.filter((t) => t.type === catKind), [periodTxs, catKind]);
-  const catTotal = catList.reduce((s, t) => s + t.amount, 0);
+  const txVal = (t: (typeof catList)[0]) => (t.type === 'expense' ? netExpense(t) : t.amount);
+  const catTotal = catList.reduce((s, t) => s + txVal(t), 0);
 
   const resolveKey = (cid: string | null) => {
     const k = cid ?? '';
@@ -259,7 +264,7 @@ export function Stats() {
     for (const t of prevTxs) {
       if (t.type !== catKind) continue;
       const k = resolveKey(t.categoryId);
-      m.set(k, (m.get(k) || 0) + t.amount);
+      m.set(k, (m.get(k) || 0) + txVal(t));
     }
     return m;
   }, [prevTxs, catKind, catLevel, cat]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -269,7 +274,7 @@ export function Stats() {
     for (const t of catList) {
       const k = resolveKey(t.categoryId);
       const v = m.get(k) ?? { id: k, value: 0, count: 0 };
-      v.value += t.amount;
+      v.value += txVal(t);
       v.count++;
       m.set(k, v);
     }
@@ -293,10 +298,18 @@ export function Stats() {
     setCursor(cursor.add(n, period));
   };
 
-  const nonEmptyRows = buckets.filter((b) => b.expense > 0 || b.income > 0);
+  const nonEmptyRows = buckets.filter((b) => b.expense !== 0 || b.income !== 0);
   const labelEvery = period === 'month' ? 5 : 1;
-  const activeBarIdx = selBar ?? buckets.length - 1;
-  const activeAssetIdx = selAsset ?? assetPoints.length - 1;
+  // 当月/本周/今年默认定位到「今天」而非未来月底日期
+  const defaultIdx = useMemo(() => {
+    if (!range.isCurrent) return Math.max(0, buckets.length - 1);
+    if (period === 'month') return Math.min(dayjs().date() - 1, Math.max(0, buckets.length - 1));
+    if (period === 'week') return Math.min(dayjs().day(), Math.max(0, buckets.length - 1));
+    if (period === 'year') return Math.min(dayjs().month(), Math.max(0, buckets.length - 1));
+    return Math.max(0, buckets.length - 1);
+  }, [range.isCurrent, period, buckets.length]);
+  const activeBarIdx = selBar ?? defaultIdx;
+  const activeAssetIdx = selAsset ?? Math.min(defaultIdx, Math.max(0, assetPoints.length - 1));
 
   const catDisplayName = (id: string) => {
     const c = cat.get(id);
@@ -378,7 +391,7 @@ export function Stats() {
             {buckets[activeBarIdx].full}：{cur}{fmt(barData[activeBarIdx]?.value ?? 0)}
           </div>
         )}
-        <Bars data={barData} color={barColor} avg={barAvg} selected={selBar} onSelect={setSelBar} labelEvery={labelEvery} />
+        <Bars data={barData} color={barColor} avg={barAvg} selected={activeBarIdx} onSelect={setSelBar} labelEvery={labelEvery} />
         <div className="chart-switch">
           <Segmented
             value={barKind}
@@ -408,7 +421,7 @@ export function Stats() {
         <TrendLine
           points={assetPoints}
           color={assetKind === 'debts' ? 'var(--expense)' : 'var(--income)'}
-          selected={selAsset}
+          selected={activeAssetIdx}
           onSelect={setSelAsset}
           labelEvery={labelEvery}
         />
@@ -431,7 +444,10 @@ export function Stats() {
       {/* 分类详情（一级 / 二级切换 + 环形图 + 环比） */}
       <section className="card chart-card">
         <div className="card-title">
-          <span>{catKind === 'expense' ? '支出' : '收入'}分类详情</span>
+          <span>
+            {catKind === 'expense' ? '支出' : '收入'}分类详情
+            {period !== 'all' && <em className="title-hint">（较上{period === 'week' ? '周' : period === 'month' ? '月' : '年'}）</em>}
+          </span>
           <button
             className="level-toggle"
             onClick={() => setCatLevel(catLevel === 'top' ? 'sub' : 'top')}
@@ -460,7 +476,7 @@ export function Stats() {
             <div className="donut-wrap">
               <Donut items={byCat.map((c) => ({ value: c.value, color: cat.get(c.id)?.color ?? '#94A3B8' }))} size={172} thickness={22}>
                 <small>总{catKind === 'expense' ? '支出' : '收入'}</small>
-                <b className="num">{cur}{compact(catTotal)}</b>
+                <b className="num">{cur}{Math.abs(catTotal) >= 1e7 ? compact(catTotal) : fmt(catTotal)}</b>
                 <small>{byCat.length} 个分类</small>
               </Donut>
             </div>
@@ -525,9 +541,11 @@ export function Stats() {
           </div>
           <div className="sum-row sum-bold">
             <span>总计</span>
-            <span className="num">{compact(expense)}</span>
-            <span className="num">{compact(income)}</span>
-            <span className={cls('num', balance >= 0 ? 'income' : 'neg')}>{balance < 0 ? '-' : ''}{compact(balance)}</span>
+            <span className="num">{Math.abs(expense) >= 1e7 ? (expense < 0 ? '-' : '') + compact(expense) : fmt(expense)}</span>
+            <span className="num">{Math.abs(income) >= 1e7 ? (income < 0 ? '-' : '') + compact(income) : fmt(income)}</span>
+            <span className={cls('num', balance >= 0 ? 'income' : 'neg')}>
+              {Math.abs(balance) >= 1e7 ? (balance < 0 ? '-' : '') + compact(balance) : fmt(balance)}
+            </span>
           </div>
           {nonEmptyRows.map((b, i) => {
             const cell = (v: number) => (Math.abs(v) >= 1e7 ? (v < 0 ? '-' : '') + compact(v) : fmt(v));
