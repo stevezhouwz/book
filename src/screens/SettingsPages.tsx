@@ -26,7 +26,7 @@ export function AppearancePage() {
   ];
 
   return (
-    <PageShell title="外观与货币">
+    <PageShell title="外观与玻璃">
       <div className="group-title">主题</div>
       <div className="theme-grid">
         {themes.map((t) => (

@@ -47,6 +47,8 @@ export function CategoryPage() {
       <div className="card" style={{ marginTop: 14 }}>
         {parents.map((c, i) => {
           const kids = subsOf(c.id);
+          const groupIds = new Set([c.id, ...kids.map((k) => k.id)]);
+          const totalCount = txs.filter((t) => !!t.categoryId && groupIds.has(t.categoryId)).length;
           return (
             <div key={c.id} className="cat-group">
               <div className="cat-row" onClick={() => setEditor({ cat: c })}>
@@ -61,7 +63,7 @@ export function CategoryPage() {
                 >
                   + 子分类
                 </button>
-                <span className="muted small">{txs.filter((t) => t.categoryId === c.id).length} 笔</span>
+                <span className="muted small">{totalCount} 笔</span>
                 <button
                   className="icon-btn sm"
                   disabled={i === 0}

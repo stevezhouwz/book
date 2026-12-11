@@ -39,7 +39,9 @@ export function BudgetPage() {
             <Donut items={[{ value: Math.min(total.spent, total.amount), color: ratio > 1 ? 'var(--expense)' : 'var(--accent)' }, { value: Math.max(remain, 0), color: 'transparent' }]} size={140} thickness={13}>
               <small>{remain >= 0 ? '剩余' : '超支'}</small>
               <b className="num">{compact(Math.abs(remain))}</b>
-              <small>{Math.min(999, Math.round(ratio * 100))}%</small>
+              <small>
+                {total.spent < total.amount ? Math.min(99, Math.round(ratio * 100)) : Math.min(999, Math.round(ratio * 100))}%
+              </small>
             </Donut>
             <div className="budget-hero-info">
               <div>

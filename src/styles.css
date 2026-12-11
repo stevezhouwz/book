@@ -4117,11 +4117,6 @@ textarea {
 }
 
 /* ========= 全局 UI 细节打磨补丁 ========= */
-/* 回到顶部按钮移至左下角，避免遮挡右侧金额列 */
-.to-top {
-  left: 16px !important;
-  right: auto !important;
-}
 /* 资产单卡片占满整行，消除右侧孤立留白 */
 .acc-grid.single {
   grid-template-columns: 1fr;
@@ -4177,6 +4172,16 @@ textarea {
   color: var(--accent);
   font-weight: 600;
   border: 1px solid rgba(29, 78, 216, 0.16);
+}
+:root[data-theme='dark'] .qtag-feature {
+  background: rgba(59, 130, 246, 0.24);
+  color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.28);
+}
+/* 防止金额数字在窄栏（如预算页）被拆成多行 */
+.amt,
+.budget-hero-info b {
+  white-space: nowrap;
 }
 /* 横向滚动条右侧柔和渐隐提示 */
 .acc-filter-bar,
