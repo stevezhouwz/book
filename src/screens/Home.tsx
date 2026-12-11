@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Search, Target, TrendingUp, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Search, Target, TrendingUp, X } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useApp } from '../lib/store';
-import { budgetStatus, groupByDay, totals } from '../lib/stats';
+import { budgetStatus, groupByDay, netExpense, totals } from '../lib/stats';
 import { cls, compact, dayLabel, fmt, thisMonth } from '../lib/utils';
 import { TxItem, useLookups } from '../components/TxItem';
 import { Empty, Segmented } from '../components/ui';
 import { Amount } from '../components/Amount';
 import { Donut, SplineArea } from '../components/Charts';
 import { MonthPickerSheet } from '../components/DatePickers';
+import { CalendarSheet } from '../components/CalendarSheet';
 import { LedgerBadge, LedgerSheet } from '../components/LedgerSheet';
 import type { TxType } from '../lib/types';
 
@@ -31,19 +32,23 @@ function greeting() {
 export function Home() {
   const data = useApp((s) => s.data);
   const cur = useApp((s) => s.settings.currency);
+  const hideAmounts = useApp((s) => !!s.settings.hideAmounts);
   const currentLedgerId = useApp((s) => s.settings.currentLedgerId || 'default');
   const openEntry = useApp((s) => s.openEntry);
+  const updateSettings = useApp((s) => s.updateSettings);
   const push = useApp((s) => s.push);
   const setTab = useApp((s) => s.setTab);
   const { cat, acc } = useLookups();
 
   const [month, setMonth] = useState(thisMonth());
   const [monthOpen, setMonthOpen] = useState(false);
+  const [calOpen, setCalOpen] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | TxType>('all');
   const [accFilter, setAccFilter] = useState<string>('all');
+  const [reimburseOnly, setReimburseOnly] = useState(false);
   const [limit, setLimit] = useState(40);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const activeAccounts = useMemo(() => data.accounts.filter((a) => !a.archived).sort((a, b) => a.sort - b.sort), [data.accounts]);
@@ -61,6 +66,10 @@ export function Home() {
   );
   const activeMonths = useMemo(() => new Set(ledgerTxs.map((t) => t.date.slice(0, 7))), [ledgerTxs]);
   const monthTxs = useMemo(() => ledgerTxs.filter((t) => t.date.startsWith(month)), [ledgerTxs, month]);
+  const pendingReimburseSum = useMemo(
+    () => ledgerTxs.filter((t) => t.type === 'expense' && t.reimbursable && !t.reimbursed).reduce((s, t) => s + netExpense(t), 0),
+    [ledgerTxs],
+  );
   const mt = useMemo(() => totals(monthTxs), [monthTxs]);
   const budget = useMemo(() => budgetStatus(data, month).total, [data, month]);
 
@@ -72,7 +81,7 @@ export function Home() {
     for (const t of monthTxs) {
       if (t.type !== 'expense') continue;
       const d = parseInt(t.date.slice(8, 10)) - 1;
-      if (d >= 0 && d < days) daily[d] += t.amount;
+      if (d >= 0 && d < days) daily[d] += netExpense(t);
     }
     let accSum = 0;
     return daily.map((v) => (accSum += v));
@@ -96,8 +105,9 @@ export function Home() {
       : monthTxs;
     if (filter !== 'all') l = l.filter((t) => t.type === filter);
     if (accFilter !== 'all') l = l.filter((t) => t.accountId === accFilter || t.toAccountId === accFilter);
+    if (reimburseOnly) l = ledgerTxs.filter((t) => t.type === 'expense' && t.reimbursable && !t.reimbursed);
     return l;
-  }, [ledgerTxs, monthTxs, query, filter, accFilter, cat, acc]);
+  }, [ledgerTxs, monthTxs, query, filter, accFilter, reimburseOnly, cat, acc]);
   const groups = useMemo(() => groupByDay(list), [list]);
 
   const shift = (n: number) => setMonth(dayjs(month + '-01').add(n, 'month').format('YYYY-MM'));
@@ -115,19 +125,28 @@ export function Home() {
             <LedgerBadge onClick={() => setLedgerOpen(true)} />
           </div>
         </div>
-        <button
-          className={cls('icon-btn glass search-orb', searching && 'active')}
-          onClick={() => {
-            setSearching(!searching);
-            setQuery('');
-          }}
-          aria-label={searching ? '关闭搜索' : '搜索账单'}
-          aria-expanded={searching}
-        >
-          <span className="orb-ico" key={searching ? 'x' : 's'}>
-            {searching ? <X size={19} /> : <Search size={19} />}
-          </span>
-        </button>
+        <div className="home-head-acts">
+          <button
+            className="icon-btn glass"
+            onClick={() => setCalOpen(true)}
+            aria-label="收支日历"
+          >
+            <CalendarDays size={19} />
+          </button>
+          <button
+            className={cls('icon-btn glass search-orb', searching && 'active')}
+            onClick={() => {
+              setSearching(!searching);
+              setQuery('');
+            }}
+            aria-label={searching ? '关闭搜索' : '搜索账单'}
+            aria-expanded={searching}
+          >
+            <span className="orb-ico" key={searching ? 'x' : 's'}>
+              {searching ? <X size={19} /> : <Search size={19} />}
+            </span>
+          </button>
+        </div>
       </header>
 
       <div className={cls('collapse', searching && 'open')}>
@@ -166,18 +185,28 @@ export function Home() {
                   <ChevronRight size={16} />
                 </button>
               </div>
-              {!isCurMonth ? (
-                <button className="hero-today" onClick={() => setMonth(thisMonth())}>
-                  回本月
+              <div className="hero-top-right">
+                {!isCurMonth ? (
+                  <button className="hero-today" onClick={() => setMonth(thisMonth())}>
+                    回本月
+                  </button>
+                ) : (
+                  <span className="hero-badge">{monthTxs.length} 笔账单</span>
+                )}
+                <button
+                  className="hero-eye"
+                  aria-label={hideAmounts ? '显示金额' : '隐藏金额'}
+                  aria-pressed={hideAmounts}
+                  onClick={() => updateSettings({ hideAmounts: !hideAmounts })}
+                >
+                  {hideAmounts ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
-              ) : (
-                <span className="hero-badge">{monthTxs.length} 笔账单</span>
-              )}
+              </div>
             </div>
 
             <div className="hero-label">本月总支出</div>
             <div className="hero-amount hero-amount-lg">
-              <Amount cents={mt.expense} currency={cur} animate />
+              <Amount cents={mt.expense} currency={cur} masked={hideAmounts} animate />
             </div>
 
             <div className="hero-curve">
@@ -187,11 +216,11 @@ export function Home() {
             <div className="hero-pills">
               <div className="hero-pill">
                 <span>本月收入</span>
-                <Amount cents={mt.income} currency={cur} animate className="hero-pill-val" />
+                <Amount cents={mt.income} currency={cur} masked={hideAmounts} animate className="hero-pill-val" />
               </div>
               <div className="hero-pill">
                 <span>本月结余</span>
-                <Amount cents={mt.balance} currency={cur} animate className="hero-pill-val" />
+                <Amount cents={mt.balance} currency={cur} masked={hideAmounts} animate className="hero-pill-val" />
               </div>
             </div>
           </section>
@@ -220,13 +249,13 @@ export function Home() {
                     <small>{budget.spent > budget.amount ? '已超支' : '剩余可用'}</small>
                     {Math.abs(budget.amount - budget.spent) >= 1e10 ? (
                       <span className={cls('bento-val num', budgetRatio > 1 && 'neg')}>
-                        {cur}
-                        {compact(Math.abs(budget.amount - budget.spent))}
+                        {hideAmounts ? `${cur}****` : `${cur}${compact(Math.abs(budget.amount - budget.spent))}`}
                       </span>
                     ) : (
                       <Amount
                         cents={Math.abs(budget.amount - budget.spent)}
                         currency={cur}
+                        masked={hideAmounts}
                         className={cls('bento-val', budgetRatio > 1 && 'neg')}
                       />
                     )}
@@ -248,7 +277,13 @@ export function Home() {
               </div>
               <div className="bento-rate">
                 <b className="num">{saveRate !== null ? `${saveRate}%` : '—'}</b>
-                <span>{mt.income > 0 ? `净存 ${cur}${fmt(Math.max(0, mt.balance), { decimals: false })}` : '查看收支趋势 →'}</span>
+                <span>
+                  {mt.income > 0
+                    ? hideAmounts
+                      ? `净存 ${cur}****`
+                      : `净存 ${cur}${fmt(Math.max(0, mt.balance), { decimals: false })}`
+                    : '查看收支趋势 →'}
+                </span>
               </div>
             </button>
           </div>
@@ -257,21 +292,42 @@ export function Home() {
 
       <div className="filter-row">
         <Segmented value={filter} options={FILTERS} onChange={setFilter} className="seg-filter" />
-        {activeAccounts.length > 1 && (
+        {(activeAccounts.length > 1 || pendingReimburseSum > 0) && (
           <div className="acc-filter-bar" role="listbox" aria-label="按账户筛选">
-            <button className={cls('qtag', accFilter === 'all' && 'active')} onClick={() => setAccFilter('all')}>
-              全部账户
-            </button>
-            {activeAccounts.map((a) => (
+            {pendingReimburseSum > 0 && (
               <button
-                key={a.id}
-                className={cls('qtag acc-qtag', accFilter === a.id && 'active')}
-                onClick={() => setAccFilter(accFilter === a.id ? 'all' : a.id)}
+                className={cls('qtag reimburse-qtag', reimburseOnly && 'active')}
+                onClick={() => setReimburseOnly(!reimburseOnly)}
               >
-                <i style={{ background: a.color }} />
-                {a.name}
+                待报销 {hideAmounts ? `${cur}****` : `${cur}${fmt(pendingReimburseSum, { decimals: false })}`}
               </button>
-            ))}
+            )}
+            {activeAccounts.length > 1 && (
+              <>
+                <button
+                  className={cls('qtag', !reimburseOnly && accFilter === 'all' && 'active')}
+                  onClick={() => {
+                    setReimburseOnly(false);
+                    setAccFilter('all');
+                  }}
+                >
+                  全部账户
+                </button>
+                {activeAccounts.map((a) => (
+                  <button
+                    key={a.id}
+                    className={cls('qtag acc-qtag', !reimburseOnly && accFilter === a.id && 'active')}
+                    onClick={() => {
+                      setReimburseOnly(false);
+                      setAccFilter(accFilter === a.id ? 'all' : a.id);
+                    }}
+                  >
+                    <i style={{ background: a.color }} />
+                    {a.name}
+                  </button>
+                ))}
+              </>
+            )}
           </div>
         )}
         {query && <span className="muted small">找到 {list.length} 条</span>}
@@ -295,8 +351,8 @@ export function Home() {
               <div className="day-head">
                 <span>{dayLabel(g.date)}</span>
                 <span className="day-sum num">
-                  {g.expense > 0 && <>支 {fmt(g.expense)}</>}
-                  {g.income > 0 && <>　收 {fmt(g.income)}</>}
+                  {g.expense > 0 && <>支 {hideAmounts ? '****' : fmt(g.expense)}</>}
+                  {g.income > 0 && <>　收 {hideAmounts ? '****' : fmt(g.income)}</>}
                 </span>
               </div>
               {g.items.map((t) => (
@@ -318,6 +374,14 @@ export function Home() {
         activeMonths={activeMonths}
         onChange={setMonth}
         onClose={() => setMonthOpen(false)}
+      />
+
+      <CalendarSheet
+        open={calOpen}
+        month={month}
+        onMonthChange={setMonth}
+        transactions={ledgerTxs}
+        onClose={() => setCalOpen(false)}
       />
 
       <LedgerSheet open={ledgerOpen} onClose={() => setLedgerOpen(false)} />

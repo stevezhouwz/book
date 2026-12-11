@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
   currentLedgerId: 'default',
   nickname: '流光记账用户',
   avatar: 'preset:default',
+  hideAmounts: false,
+  templates: [],
   lockEnabled: false,
   patternHash: '',
   biometric: false,

@@ -20,11 +20,12 @@ const GROUPS: { title: string; types: AccountType[] }[] = [
 export function Assets() {
   const data = useApp((s) => s.data);
   const cur = useApp((s) => s.settings.currency);
+  const masked = useApp((s) => !!s.settings.hideAmounts);
+  const updateSettings = useApp((s) => s.updateSettings);
   const push = useApp((s) => s.push);
   const openEntry = useApp((s) => s.openEntry);
   const [editor, setEditor] = useState<Account | 'new' | null>(null);
   const [showHidden, setShowHidden] = useState(false);
-  const [masked, setMasked] = useState(() => localStorage.getItem('lumen.mask') === '1');
 
   const balances = useMemo(() => accountBalances(data), [data]);
   const visible = data.accounts.filter((a) => showHidden || !a.archived).sort((a, b) => a.sort - b.sort);
@@ -54,10 +55,7 @@ export function Assets() {
             className="hero-today"
             aria-label={masked ? '显示金额' : '隐藏金额'}
             aria-pressed={masked}
-            onClick={() => {
-              setMasked(!masked);
-              localStorage.setItem('lumen.mask', masked ? '0' : '1');
-            }}
+            onClick={() => updateSettings({ hideAmounts: !masked })}
           >
             {masked ? <EyeOff size={15} /> : <Eye size={15} />}
           </button>

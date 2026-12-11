@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowDown, BookOpen, CalendarClock, Check, ChevronDown, ChevronRight, Delete, MoreHorizontal, Settings2, Trash2 } from 'lucide-react';
+import { ArrowDown, BookmarkPlus, BookOpen, CalendarClock, Check, ChevronDown, ChevronRight, Delete, MoreHorizontal, Receipt, RotateCcw, Settings2, Trash2, X } from 'lucide-react';
 import dayjs from 'dayjs';
 import { Sheet } from '../components/Sheet';
 import { Segmented } from '../components/ui';
@@ -7,8 +7,8 @@ import { DateTimePickerSheet } from '../components/DatePickers';
 import { useApp, type EntryReq } from '../lib/store';
 import { CatIcon, Icon } from '../lib/icons';
 import { accountBalances } from '../lib/stats';
-import type { Transaction, TxType } from '../lib/types';
-import { centsToInput, cls, evalExpr, fmt, haptic, now, uid } from '../lib/utils';
+import type { Transaction, TxTemplate, TxType } from '../lib/types';
+import { centsToInput, clampMoneyInput, cls, evalExpr, fmt, haptic, now, uid } from '../lib/utils';
 
 export function EntrySheet() {
   const entry = useApp((s) => s.entry);
@@ -37,8 +37,9 @@ const QUICK_NOTES: Record<TxType, string[]> = {
 function EntryForm({ req }: { req: EntryReq }) {
   const data = useApp((s) => s.data);
   const cur = useApp((s) => s.settings.currency);
+  const templates = useApp((s) => s.settings.templates ?? []);
   const defaultLedgerId = useApp((s) => s.settings.currentLedgerId || 'default');
-  const { saveTx, deleteTx, closeEntry, toast, confirm, push } = useApp.getState();
+  const { saveTx, deleteTx, closeEntry, updateSettings, toast, confirm, push } = useApp.getState();
 
   const editing = req.tx ?? null;
   const init: Partial<Transaction> = editing ?? req.preset ?? {};
@@ -62,6 +63,11 @@ function EntryForm({ req }: { req: EntryReq }) {
   const [ledgerId, setLedgerId] = useState<string>(init.ledgerId ?? defaultLedgerId);
   const [date, setDate] = useState(init.date ?? now());
   const [note, setNote] = useState(init.note ?? '');
+  const [reimbursable, setReimbursable] = useState(!!init.reimbursable);
+  const [reimbursed, setReimbursed] = useState(!!init.reimbursed);
+  const [refundAmount, setRefundAmount] = useState(init.refundAmount ?? 0);
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [refundInput, setRefundInput] = useState('');
   const [noteFocused, setNoteFocused] = useState(false);
   const [picker, setPicker] = useState<null | 'acc' | 'to' | 'ledger'>(null);
   const [subParentId, setSubParentId] = useState<string | null>(null);
@@ -124,6 +130,9 @@ function EntryForm({ req }: { req: EntryReq }) {
       date,
       note: note.trim(),
       recurringId: editing?.recurringId ?? null,
+      reimbursable: type === 'expense' ? reimbursable : false,
+      reimbursed: type === 'expense' && reimbursable ? reimbursed : false,
+      refundAmount: type === 'expense' ? Math.min(amount, Math.max(0, refundAmount)) : 0,
       createdAt: editing?.createdAt ?? Date.now(),
     };
     localStorage.setItem('lumen.lastAccount', accId);
@@ -133,7 +142,69 @@ function EntryForm({ req }: { req: EntryReq }) {
     if (again) {
       setExpr('');
       setNote('');
+      setReimbursable(false);
+      setReimbursed(false);
+      setRefundAmount(0);
     } else closeEntry();
+  };
+
+  const applyTemplate = (t: TxTemplate) => {
+    haptic(8);
+    setType(t.type);
+    setExpr(t.amount > 0 ? centsToInput(t.amount) : '');
+    setCatId(t.categoryId);
+    if (accounts.some((a) => a.id === t.accountId)) setAccId(t.accountId);
+    if (t.toAccountId && accounts.some((a) => a.id === t.toAccountId)) setToId(t.toAccountId);
+    setNote(t.note);
+    toast(`已套用「${t.name}」`, 'info');
+  };
+
+  const saveAsTemplate = () => {
+    if (amount <= 0) return toast('请先输入金额再存为模板', 'warn');
+    const name = (note.trim() || effCatObj?.name || (type === 'transfer' ? '快捷转账' : '快捷账单')).slice(0, 10);
+    const tpl: TxTemplate = {
+      id: uid(),
+      name,
+      type,
+      amount,
+      categoryId: type === 'transfer' ? null : effCat,
+      accountId: accId,
+      toAccountId: type === 'transfer' ? toId : null,
+      note: note.trim(),
+    };
+    const next = [tpl, ...templates].slice(0, 12);
+    updateSettings({ templates: next });
+    haptic(10);
+    toast(`已保存模板「${name}」`, 'success');
+  };
+
+  const removeTemplate = (id: string) => {
+    updateSettings({ templates: templates.filter((x) => x.id !== id) });
+    haptic(6);
+  };
+
+  const cycleReimburse = () => {
+    haptic(6);
+    if (!reimbursable) {
+      setReimbursable(true);
+      setReimbursed(false);
+    } else if (!reimbursed) {
+      setReimbursed(true);
+    } else {
+      setReimbursable(false);
+      setReimbursed(false);
+    }
+  };
+
+  const addRefund = () => {
+    const addCents = evalExpr(refundInput);
+    if (addCents <= 0) return toast('请输入正确的退款金额', 'warn');
+    const next = Math.min(amount, refundAmount + addCents);
+    setRefundAmount(next);
+    setRefundInput('');
+    setRefundOpen(false);
+    haptic(10);
+    toast(`已登记退款 ${cur}${fmt(addCents)}，点 ✓ 保存生效`, 'success');
   };
 
   const remove = async () => {
@@ -173,6 +244,30 @@ function EntryForm({ req }: { req: EntryReq }) {
           </button>
         )}
       </div>
+
+      {!noteFocused && templates.length > 0 && (
+        <div className="tpl-bar" aria-label="常用模板">
+          {templates.map((t) => (
+            <div key={t.id} className="tpl-pill">
+              <button type="button" className="tpl-pill-btn" onClick={() => applyTemplate(t)}>
+                <span>{t.name}</span>
+                <b className="num">
+                  {cur}
+                  {fmt(t.amount, { decimals: false })}
+                </b>
+              </button>
+              <button
+                type="button"
+                className="tpl-pill-del"
+                aria-label={`删除模板 ${t.name}`}
+                onClick={() => removeTemplate(t.id)}
+              >
+                <X size={11} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className={cls('entry-amount', type)}>
         <div className="entry-expr">{hasOp ? expr : '\u00a0'}</div>
@@ -250,6 +345,32 @@ function EntryForm({ req }: { req: EntryReq }) {
       )}
 
       <div className="quick-notes">
+        {type === 'expense' && !noteFocused && (
+          <button
+            type="button"
+            className={cls('qtag qtag-feature', reimbursable && !reimbursed && 'active-warn', reimbursable && reimbursed && 'active-ok')}
+            onClick={cycleReimburse}
+          >
+            <Receipt size={12} />
+            {reimbursable ? (reimbursed ? '已报销' : '待报销') : '报销'}
+          </button>
+        )}
+        {editing && type === 'expense' && !noteFocused && (
+          <button
+            type="button"
+            className={cls('qtag qtag-feature', refundAmount > 0 && 'active')}
+            onClick={() => setRefundOpen(!refundOpen)}
+          >
+            <RotateCcw size={12} />
+            {refundAmount > 0 ? `已退 ${cur}${fmt(refundAmount, { decimals: false })}` : '退款'}
+          </button>
+        )}
+        {!noteFocused && (
+          <button type="button" className="qtag qtag-feature" onClick={saveAsTemplate}>
+            <BookmarkPlus size={12} />
+            存模板
+          </button>
+        )}
         {QUICK_NOTES[type].map((tag) => (
           <button
             key={tag}
@@ -264,6 +385,37 @@ function EntryForm({ req }: { req: EntryReq }) {
           </button>
         ))}
       </div>
+
+      {refundOpen && editing && type === 'expense' && (
+        <div className="refund-box card">
+          <input
+            type="text"
+            inputMode="decimal"
+            value={refundInput}
+            placeholder={`输入退款金额（最多 ${fmt(Math.max(0, amount - refundAmount))}）`}
+            onChange={(e) => setRefundInput(clampMoneyInput(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') addRefund();
+            }}
+          />
+          <button type="button" className="btn btn-primary btn-sm" onClick={addRefund}>
+            确定退款
+          </button>
+          {refundAmount > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setRefundAmount(0);
+                setRefundOpen(false);
+                toast('已清空退款，点 ✓ 保存生效', 'info');
+              }}
+            >
+              清空
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="entry-meta">
         {type !== 'transfer' && !noteFocused && (

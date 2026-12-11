@@ -239,7 +239,11 @@ export const useApp = create<AppState>((set, get) => {
     async syncNow(mode) {
       const s = get().cloudSession;
       if (!s) throw new Error('请先登录账号');
-      const curProfile = () => ({ nickname: get().settings.nickname, avatar: get().settings.avatar });
+      const curProfile = () => ({
+        nickname: get().settings.nickname,
+        avatar: get().settings.avatar,
+        templates: get().settings.templates,
+      });
       set({ syncing: true });
       try {
         if (mode === 'upload') {
@@ -270,10 +274,17 @@ export const useApp = create<AppState>((set, get) => {
               mode === 'download' || cur.avatar === DEFAULT_SETTINGS.avatar
                 ? res.profile.avatar || cur.avatar
                 : cur.avatar;
-            if (nextNick !== cur.nickname || nextAvatar !== cur.avatar) {
-              set((st) => ({ settings: { ...st.settings, nickname: nextNick, avatar: nextAvatar } }));
+            const nextTemplates =
+              mode === 'download' || !cur.templates?.length
+                ? res.profile.templates || cur.templates || []
+                : cur.templates;
+            if (nextNick !== cur.nickname || nextAvatar !== cur.avatar || nextTemplates !== cur.templates) {
+              set((st) => ({
+                settings: { ...st.settings, nickname: nextNick, avatar: nextAvatar, templates: nextTemplates },
+              }));
               write(storage?.setSetting('nickname', JSON.stringify(nextNick)));
               write(storage?.setSetting('avatar', JSON.stringify(nextAvatar)));
+              write(storage?.setSetting('templates', JSON.stringify(nextTemplates)));
             }
           }
           if (mode === 'merge') {
@@ -386,7 +397,7 @@ export const useApp = create<AppState>((set, get) => {
     updateSettings(p) {
       set((s) => ({ settings: { ...s.settings, ...p } }));
       for (const [k, v] of Object.entries(p)) write(storage?.setSetting(k, JSON.stringify(v)));
-      if ('nickname' in p || 'avatar' in p) scheduleSync();
+      if ('nickname' in p || 'avatar' in p || 'templates' in p) scheduleSync();
     },
     async replaceAll(data) {
       await storage?.replaceAll(data);

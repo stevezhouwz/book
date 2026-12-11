@@ -1,4 +1,4 @@
-import type { DataSet } from './types';
+import type { DataSet, TxTemplate } from './types';
 
 const SUPABASE_URL = 'https://itsgnloghnylcayrjkyu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_Ja6Fdf4K-LfJb4ZYwvBd9A_R6acqvKX';
@@ -11,6 +11,7 @@ const MAX_FAILS = 5;
 export interface CloudProfile {
   nickname?: string;
   avatar?: string;
+  templates?: TxTemplate[];
 }
 
 interface AuthGuardState {

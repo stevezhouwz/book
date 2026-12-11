@@ -3873,3 +3873,245 @@ textarea {
   justify-content: center;
   gap: 5px;
 }
+
+/* ========= 首页头部双按钮 & 隐私小眼睛 ========= */
+.home-head-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hero-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hero-eye {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease), background 0.16s var(--ease);
+}
+.hero-eye:active {
+  transform: scale(0.88);
+}
+
+/* ========= 收支日历 ========= */
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cal-nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--fill);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.cal-nav-label {
+  font-size: 13px;
+  font-weight: 700;
+  min-width: 74px;
+  text-align: center;
+}
+.cal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 2px 0;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.cal-cell {
+  min-height: 52px;
+  padding: 4px 2px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: var(--fill);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease), background 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+.cal-cell.empty {
+  background: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+.cal-cell.today {
+  border-color: rgba(29, 78, 216, 0.45);
+}
+.cal-cell.selected {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(29, 78, 216, 0.25);
+}
+.cal-cell.selected .cal-exp,
+.cal-cell.selected .cal-inc {
+  color: rgba(255, 255, 255, 0.92);
+}
+.cal-day {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.cal-exp,
+.cal-inc {
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-exp {
+  color: var(--expense);
+}
+.cal-inc {
+  color: var(--income);
+}
+.cal-detail {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cal-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-detail-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cal-detail-head b {
+  font-size: 14px;
+}
+.cal-detail-sum {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cal-detail-list {
+  margin: 0 -12px -12px;
+  border-top: 1px solid var(--line);
+}
+
+/* ========= 常用账单模板 & 报销/退款 ========= */
+.tpl-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0;
+  scrollbar-width: none;
+}
+.tpl-bar::-webkit-scrollbar {
+  display: none;
+}
+.tpl-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--fill);
+  overflow: hidden;
+}
+.tpl-pill-btn {
+  border: 0;
+  background: none;
+  color: var(--text);
+  padding: 5px 8px 5px 10px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.tpl-pill-btn b {
+  color: var(--accent);
+  font-weight: 700;
+}
+.tpl-pill-del {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 5px 7px 5px 2px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.qtag-feature {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.qtag.active-warn {
+  background: rgba(217, 119, 6, 0.16);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.35);
+}
+.qtag.active-ok {
+  background: rgba(5, 150, 105, 0.16);
+  color: #059669;
+  border-color: rgba(5, 150, 105, 0.35);
+}
+.reimburse-qtag {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.14);
+}
+.tag-warn {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+.tag-ok {
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+}
+.tag-info {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--accent);
+}
+.refund-box {
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.refund-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+}

@@ -1,10 +1,15 @@
 import type { DataSet, Transaction } from './types';
 
+/** 计算单笔支出的净支出金额（扣除已退款部分） */
+export function netExpense(t: Transaction): number {
+  return Math.max(0, t.amount - (t.refundAmount ?? 0));
+}
+
 export function totals(txs: Transaction[]) {
   let expense = 0;
   let income = 0;
   for (const t of txs) {
-    if (t.type === 'expense') expense += t.amount;
+    if (t.type === 'expense') expense += netExpense(t);
     else if (t.type === 'income') income += t.amount;
   }
   return { expense, income, balance: income - expense };
@@ -17,7 +22,7 @@ export function accountBalances(data: DataSet): Record<string, number> {
     if (id) m[id] = (m[id] ?? 0) + v;
   };
   for (const t of data.transactions) {
-    if (t.type === 'expense') add(t.accountId, -t.amount);
+    if (t.type === 'expense') add(t.accountId, -netExpense(t));
     else if (t.type === 'income') add(t.accountId, t.amount);
     else {
       add(t.accountId, -t.amount);
@@ -45,7 +50,7 @@ export function groupByDay(txs: Transaction[]): DayGroup[] {
       groups.push(g);
     }
     g.items.push(t);
-    if (t.type === 'expense') g.expense += t.amount;
+    if (t.type === 'expense') g.expense += netExpense(t);
     else if (t.type === 'income') g.income += t.amount;
   }
   return groups;
@@ -64,11 +69,12 @@ export function budgetStatus(data: DataSet, ym: string) {
   let spentTotal = 0;
   for (const t of data.transactions) {
     if (t.type !== 'expense' || !t.date.startsWith(ym)) continue;
-    spentTotal += t.amount;
+    const amt = netExpense(t);
+    spentTotal += amt;
     const k = t.categoryId || '';
-    byCat.set(k, (byCat.get(k) || 0) + t.amount);
+    byCat.set(k, (byCat.get(k) || 0) + amt);
     const parentId = catMap.get(k)?.parentId;
-    if (parentId) byCat.set(parentId, (byCat.get(parentId) || 0) + t.amount);
+    if (parentId) byCat.set(parentId, (byCat.get(parentId) || 0) + amt);
   }
   const lines: BudgetLine[] = data.budgets.map((b) => ({
     ...b,

@@ -50,7 +50,24 @@ export interface Transaction {
   date: string;
   note: string;
   recurringId: string | null;
+  /** 是否标记为待报销（仅支出） */
+  reimbursable?: boolean;
+  /** 是否已完成报销 */
+  reimbursed?: boolean;
+  /** 已退款金额（分，抵扣支出与账户扣款） */
+  refundAmount?: number;
   createdAt: number;
+}
+
+export interface TxTemplate {
+  id: string;
+  name: string;
+  type: TxType;
+  amount: number;
+  categoryId: string | null;
+  accountId: string;
+  toAccountId: string | null;
+  note: string;
 }
 
 export interface Budget {
@@ -84,6 +101,8 @@ export interface Settings {
   currentLedgerId: string;
   nickname: string;
   avatar: string;
+  hideAmounts: boolean;
+  templates: TxTemplate[];
   lockEnabled: boolean;
   patternHash: string;
   biometric: boolean;

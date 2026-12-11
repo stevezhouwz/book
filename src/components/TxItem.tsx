@@ -3,7 +3,8 @@ import { Copy, Trash2 } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { CatIcon } from '../lib/icons';
 import { Amount } from './Amount';
-import { cls, haptic } from '../lib/utils';
+import { netExpense } from '../lib/stats';
+import { cls, fmt, haptic } from '../lib/utils';
 import type { Account, Category, Transaction } from '../lib/types';
 
 export function useLookups() {
@@ -23,6 +24,7 @@ const ACTION_W = 120;
 export function TxItem({ tx, onClick }: { tx: Transaction; onClick?: () => void }) {
   const { cat, acc } = useLookups();
   const cur = useApp((s) => s.settings.currency);
+  const hideAmounts = useApp((s) => !!s.settings.hideAmounts);
   const { openEntry, deleteTx, confirm, toast } = useApp.getState();
 
   const [offset, setOffset] = useState(0);
@@ -140,6 +142,11 @@ export function TxItem({ tx, onClick }: { tx: Transaction; onClick?: () => void 
           <div className="tx-title">
             {title}
             {tx.recurringId && <span className="tag">周期</span>}
+            {tx.type === 'expense' && tx.reimbursable && !tx.reimbursed && <span className="tag tag-warn">待报销</span>}
+            {tx.type === 'expense' && tx.reimbursable && tx.reimbursed && <span className="tag tag-ok">已报销</span>}
+            {tx.type === 'expense' && (tx.refundAmount ?? 0) > 0 && (
+              <span className="tag tag-info">已退{hideAmounts ? '****' : fmt(tx.refundAmount ?? 0, { decimals: false })}</span>
+            )}
           </div>
           <div className="tx-sub">
             <span>{time}</span>
@@ -147,7 +154,12 @@ export function TxItem({ tx, onClick }: { tx: Transaction; onClick?: () => void 
           </div>
         </div>
         <div className={`tx-amt ${tx.type}`}>
-          <Amount cents={tx.type === 'expense' ? -tx.amount : tx.amount} currency={cur} sign={tx.type === 'income'} />
+          <Amount
+            cents={tx.type === 'expense' ? -netExpense(tx) : tx.amount}
+            currency={cur}
+            masked={hideAmounts}
+            sign={tx.type === 'income'}
+          />
         </div>
       </div>
     </div>
