@@ -85,6 +85,8 @@ function useKeyboardAvoid() {
     const isTouch = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
     let baseH = Math.max(window.innerHeight, vv?.height ?? 0);
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    let scrollRaf = 0;
 
     const getVvH = () => Math.round(vv?.height ?? window.innerHeight);
     const getVvTop = () => Math.round(vv?.offsetTop ?? 0);
@@ -104,7 +106,6 @@ function useKeyboardAvoid() {
       root.setProperty('--vv-h', `${h}px`);
       root.setProperty('--vv-top', `${top}px`);
       if (kb >= 80) {
-        // 视口已真实缩小时，关闭兜底垫高避免双重留白
         root.setProperty('--kb-fallback', '0px');
       }
       return kb;
@@ -116,17 +117,21 @@ function useKeyboardAvoid() {
       document.documentElement.scrollTop = 0;
     };
 
-    const scrollEl = (el: HTMLElement) => {
-      sync();
-      const container = el.closest('.sheet-body, .page-body, .screen') as HTMLElement | null;
-      if (container) {
-        const er = el.getBoundingClientRect();
-        const cr = container.getBoundingClientRect();
-        const target = container.scrollTop + (er.top - cr.top) - (cr.height - er.height) * 0.42;
-        container.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
-      } else {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-      }
+    const scrollEl = (el: HTMLElement, smooth = true) => {
+      cancelAnimationFrame(scrollRaf);
+      scrollRaf = requestAnimationFrame(() => {
+        const container = el.closest('.sheet-body, .page-body, .screen') as HTMLElement | null;
+        if (container) {
+          const er = el.getBoundingClientRect();
+          const cr = container.getBoundingClientRect();
+          // 已在舒适可视区间内则不再重复滚动，避免中途停顿或抖动
+          if (er.top >= cr.top + 20 && er.bottom <= cr.bottom - 24) return;
+          const target = Math.max(0, container.scrollTop + (er.top - cr.top) - (cr.height - er.height) * 0.42);
+          container.scrollTo({ top: target, behavior: smooth ? 'smooth' : 'auto' });
+        } else {
+          el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center', inline: 'nearest' });
+        }
+      });
     };
 
     const onFocusIn = (e: FocusEvent) => {
@@ -134,24 +139,27 @@ function useKeyboardAvoid() {
       if (!isTextInput(el)) return;
       document.documentElement.classList.add('kbd-open');
       clearTimeout(fallbackTimer);
-      setTimeout(() => scrollEl(el), 80);
-      setTimeout(() => scrollEl(el), 260);
+      clearTimeout(settleTimer);
+      const kbNow = sync();
+      if (kbNow >= 80) {
+        scrollEl(el, true);
+        return;
+      }
+      // 等待极短时间让原生视口先响应；若未缩放则一次到位抬升，不做多段停顿
       fallbackTimer = setTimeout(() => {
         if (!isTextInput(document.activeElement)) return;
         const kb = sync();
-        // 部分安卓 WebView 弹出软键盘不缩放视口，自动启用兜底抬升，确保输入框可见且可滑动
         if (isTouch && kb < 80) {
           document.documentElement.style.setProperty('--kb-fallback', 'min(330px, 44dvh)');
-          setTimeout(() => scrollEl(el), 60);
-        } else {
-          scrollEl(el);
         }
-      }, 320);
+        scrollEl(el, true);
+      }, 120);
     };
 
     const onFocusOut = () => {
       clearTimeout(fallbackTimer);
-      setTimeout(() => {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
         const active = document.activeElement;
         if (!isTextInput(active)) {
           document.documentElement.classList.remove('kbd-open');
@@ -159,14 +167,18 @@ function useKeyboardAvoid() {
           resetScroll();
         }
         sync();
-      }, 140);
+      }, 120);
     };
 
     const onVvResize = () => {
-      sync();
+      const kb = sync();
       const active = document.activeElement as HTMLElement | null;
       if (isTextInput(active)) {
-        scrollEl(active);
+        if (kb >= 80) clearTimeout(fallbackTimer);
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => {
+          if (isTextInput(document.activeElement)) scrollEl(document.activeElement, true);
+        }, 40);
       }
     };
 
@@ -186,6 +198,8 @@ function useKeyboardAvoid() {
     document.addEventListener('focusout', onFocusOut);
     return () => {
       clearTimeout(fallbackTimer);
+      clearTimeout(settleTimer);
+      cancelAnimationFrame(scrollRaf);
       vv?.removeEventListener('resize', onVvResize);
       vv?.removeEventListener('scroll', sync);
       window.removeEventListener('resize', onVvResize);

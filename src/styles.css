@@ -2209,7 +2209,9 @@ button:disabled {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  transition: padding-bottom 0.2s var(--ease);
+  transition:
+    height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sheet-backdrop {
   position: absolute;
