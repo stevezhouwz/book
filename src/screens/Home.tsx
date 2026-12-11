@@ -74,7 +74,7 @@ export function Home() {
     [ledgerTxs],
   );
   const mt = useMemo(() => totals(monthTxs), [monthTxs]);
-  const budget = useMemo(() => budgetStatus(data, month).total, [data, month]);
+  const budget = useMemo(() => budgetStatus(data, month, currentLedgerId).total, [data, month, currentLedgerId]);
 
   /** 本月累计支出曲线（用于主卡丝滑曲线面积图） */
   const cumExpenseCurve = useMemo(() => {

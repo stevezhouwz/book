@@ -3,18 +3,18 @@
   --bg: #eef2f8;
   --glass-alpha: 0.62;
   /* 内容层与液态玻璃层随 --glass-alpha 实时联动 */
-  --surface: rgba(255, 255, 255, calc(var(--glass-alpha) + 0.18));
-  --surface-solid: rgba(250, 252, 255, calc(var(--glass-alpha) + 0.24));
+  --surface: rgba(255, 255, 255, calc(var(--glass-alpha) + 0.04));
+  --surface-solid: rgba(248, 251, 255, calc(var(--glass-alpha) + 0.2));
   --surface-opaque: #ffffff;
-  --surface-strong: rgba(255, 255, 255, var(--glass-alpha));
-  --glass-chrome: rgba(255, 255, 255, calc(var(--glass-alpha) * 0.88));
+  --surface-strong: rgba(255, 255, 255, calc(var(--glass-alpha) - 0.06));
+  --glass-chrome: rgba(255, 255, 255, calc(var(--glass-alpha) * 0.82));
   --fill: rgba(15, 23, 42, 0.055);
   --fill-hover: rgba(15, 23, 42, 0.1);
-  --border: rgba(255, 255, 255, 0.78);
+  --border: rgba(255, 255, 255, 0.82);
   --border-outer: rgba(15, 23, 42, 0.07);
   --line: rgba(15, 23, 42, 0.07);
-  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.35),
-    inset 1px 0 0 rgba(255, 255, 255, 0.5);
+  --glass-rim: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+    inset 1px 0 0 rgba(255, 255, 255, 0.7), inset -1px 0 0 rgba(255, 255, 255, 0.36);
   --text: #0f172a;
   --text-2: #334155;
   --muted: #5b697d;
@@ -30,7 +30,7 @@
   --income: #059669;
   --transfer: #2563eb;
   --warn: #b45309;
-  --shadow: 0 8px 26px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow: 0 12px 30px rgba(15, 32, 68, 0.08), 0 2px 6px rgba(15, 32, 68, 0.04);
   --shadow-lg: 0 18px 40px rgba(30, 64, 175, 0.24);
   --r-sm: 13px;
   --r: 22px;
@@ -46,18 +46,18 @@
 
 :root[data-theme='dark'] {
   --bg: #0f172a;
-  --surface: rgba(25, 33, 52, calc(var(--glass-alpha) + 0.16));
-  --surface-solid: rgba(20, 28, 46, calc(var(--glass-alpha) + 0.22));
+  --surface: rgba(22, 32, 54, calc(var(--glass-alpha) + 0.04));
+  --surface-solid: rgba(18, 26, 44, calc(var(--glass-alpha) + 0.2));
   --surface-opaque: #182135;
-  --surface-strong: rgba(25, 35, 56, var(--glass-alpha));
-  --glass-chrome: rgba(25, 35, 56, calc(var(--glass-alpha) * 0.9));
+  --surface-strong: rgba(22, 32, 54, calc(var(--glass-alpha) - 0.04));
+  --glass-chrome: rgba(24, 35, 58, calc(var(--glass-alpha) * 0.82));
   --fill: rgba(255, 255, 255, 0.08);
   --fill-hover: rgba(255, 255, 255, 0.14);
-  --border: rgba(255, 255, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.17);
   --border-outer: rgba(255, 255, 255, 0.08);
   --line: rgba(255, 255, 255, 0.08);
-  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-    inset 1px 0 0 rgba(255, 255, 255, 0.1);
+  --glass-rim: inset 0 1.2px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12), inset -1px 0 0 rgba(255, 255, 255, 0.06);
   --text: #f8fafc;
   --text-2: #cbd5e1;
   --muted: #94a3b8;
@@ -162,52 +162,52 @@ button:disabled {
   opacity: 0.45;
 }
 
-/* ========= 自然光影折射背景（天青 / 珍珠 / 薄荷雾光） ========= */
+/* ========= 自然光影折射背景（天青 / 冰玉 / 晴蓝柔和极光，衬托厚透镜折射） ========= */
 .bg-blobs {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(180deg, #e5eef9 0%, #eff3f8 50%, #e7f0f2 100%);
+  background: linear-gradient(160deg, #dbeafe 0%, #eef4fb 42%, #e0f2fe 76%, #e6f4f1 100%);
 }
 :root[data-theme='dark'] .bg-blobs {
-  background: linear-gradient(180deg, #090e17 0%, #0b1019 50%, #080d14 100%);
+  background: linear-gradient(160deg, #070d1c 0%, #0b1326 48%, #081523 100%);
 }
 .bg-blobs i {
   position: absolute;
   border-radius: 50%;
-  filter: blur(82px);
+  filter: blur(72px);
 }
 .bg-blobs i:nth-child(1) {
-  width: 350px;
-  height: 350px;
-  top: -100px;
-  left: -70px;
-  background: radial-gradient(circle, rgba(130, 184, 248, 0.5) 0%, transparent 72%);
+  width: 390px;
+  height: 390px;
+  top: -110px;
+  left: -80px;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.56) 0%, transparent 70%);
 }
 .bg-blobs i:nth-child(2) {
-  width: 320px;
-  height: 320px;
-  top: 210px;
-  right: -90px;
-  background: radial-gradient(circle, rgba(142, 212, 198, 0.46) 0%, transparent 72%);
+  width: 350px;
+  height: 350px;
+  top: 190px;
+  right: -95px;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.42) 0%, transparent 70%);
 }
 .bg-blobs i:nth-child(3) {
-  width: 360px;
-  height: 360px;
-  bottom: -70px;
-  left: 10%;
-  background: radial-gradient(circle, rgba(186, 206, 240, 0.48) 0%, transparent 72%);
+  width: 380px;
+  height: 380px;
+  bottom: -85px;
+  left: 6%;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.44) 0%, transparent 70%);
 }
 :root[data-theme='dark'] .bg-blobs i:nth-child(1) {
-  background: radial-gradient(circle, rgba(48, 114, 214, 0.24) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.34) 0%, transparent 70%);
 }
 :root[data-theme='dark'] .bg-blobs i:nth-child(2) {
-  background: radial-gradient(circle, rgba(32, 138, 116, 0.2) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.24) 0%, transparent 70%);
 }
 :root[data-theme='dark'] .bg-blobs i:nth-child(3) {
-  background: radial-gradient(circle, rgba(56, 102, 178, 0.18) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.26) 0%, transparent 70%);
 }
 
 /* ========= 应用主壳 ========= */
@@ -262,25 +262,31 @@ button:disabled {
   gap: 16px;
 }
 
-/* ========= Liquid Glass 液态玻璃卡片 ========= */
+/* ========= Liquid Glass 液态玻璃厚透镜卡片 ========= */
 .card {
-  background: var(--surface);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 44%), var(--surface);
+  backdrop-filter: blur(26px) saturate(210%);
+  -webkit-backdrop-filter: blur(26px) saturate(210%);
   border: 1px solid var(--border);
   border-radius: var(--r);
   box-shadow: var(--glass-rim), var(--shadow);
+}
+:root[data-theme='dark'] .card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 42%), var(--surface);
 }
 .card.pad {
   padding: 16px;
 }
 
 .glass {
-  background: var(--glass-chrome);
-  backdrop-filter: blur(32px) saturate(210%);
-  -webkit-backdrop-filter: blur(32px) saturate(210%);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0) 50%), var(--glass-chrome);
+  backdrop-filter: blur(28px) saturate(220%);
+  -webkit-backdrop-filter: blur(28px) saturate(220%);
   border: 1px solid var(--border);
   box-shadow: var(--glass-rim), var(--shadow);
+}
+:root[data-theme='dark'] .glass {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 50%), var(--glass-chrome);
 }
 
 /* ========= 按钮（满足 >= 44px 移动端触控热区） ========= */
@@ -2069,7 +2075,7 @@ button:disabled {
   flex-direction: column;
   gap: 8px;
 }
-.budget-hero-info span {
+.budget-hero-info > div > span {
   display: block;
   font-size: 12px;
   color: var(--muted);

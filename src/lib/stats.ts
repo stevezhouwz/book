@@ -64,12 +64,13 @@ export interface BudgetLine {
   spent: number;
 }
 
-export function budgetStatus(data: DataSet, ym: string) {
+export function budgetStatus(data: DataSet, ym: string, ledgerId?: string) {
   const catMap = new Map(data.categories.map((c) => [c.id, c]));
   const byCat = new Map<string, number>();
   let spentTotal = 0;
   for (const t of data.transactions) {
     if (t.type !== 'expense' || !t.date.startsWith(ym)) continue;
+    if (ledgerId && (t.ledgerId || 'default') !== ledgerId) continue;
     const amt = netExpense(t);
     spentTotal += amt;
     const k = t.categoryId || '';

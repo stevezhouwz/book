@@ -14,9 +14,10 @@ import { centsToInput, clampMoneyInput, cls, compact, fmt, thisMonth, uid } from
 export function BudgetPage() {
   const data = useApp((s) => s.data);
   const cur = useApp((s) => s.settings.currency);
+  const currentLedgerId = useApp((s) => s.settings.currentLedgerId || 'default');
   const [editor, setEditor] = useState<Budget | 'new' | 'total' | null>(null);
   const ym = thisMonth();
-  const st = useMemo(() => budgetStatus(data, ym), [data, ym]);
+  const st = useMemo(() => budgetStatus(data, ym, currentLedgerId), [data, ym, currentLedgerId]);
   const catMap = new Map(data.categories.map((c) => [c.id, c]));
 
   const daysLeft = dayjs().daysInMonth() - dayjs().date() + 1;
