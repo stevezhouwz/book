@@ -264,6 +264,7 @@ button:disabled {
 
 /* ========= Liquid Glass 液态玻璃厚透镜卡片 ========= */
 .card {
+  position: relative;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 44%), var(--surface);
   backdrop-filter: blur(26px) saturate(210%);
   -webkit-backdrop-filter: blur(26px) saturate(210%);
@@ -271,22 +272,55 @@ button:disabled {
   border-radius: var(--r);
   box-shadow: var(--glass-rim), var(--shadow);
 }
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.18), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.card:hover::before {
+  opacity: 1;
+}
 :root[data-theme='dark'] .card {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 42%), var(--surface);
+}
+:root[data-theme='dark'] .card::before {
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.08), transparent 62%);
 }
 .card.pad {
   padding: 16px;
 }
 
 .glass {
+  position: relative;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0) 50%), var(--glass-chrome);
   backdrop-filter: blur(28px) saturate(220%);
   -webkit-backdrop-filter: blur(28px) saturate(220%);
   border: 1px solid var(--border);
   box-shadow: var(--glass-rim), var(--shadow);
 }
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.18), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.glass:hover::before {
+  opacity: 1;
+}
 :root[data-theme='dark'] .glass {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 50%), var(--glass-chrome);
+}
+:root[data-theme='dark'] .glass::before {
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.08), transparent 62%);
 }
 
 /* ========= 按钮（满足 >= 44px 移动端触控热区） ========= */
@@ -991,16 +1025,17 @@ button:disabled {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(85% 75% at 100% 0%, rgba(162, 218, 255, 0.28) 0%, transparent 62%),
+    radial-gradient(340px circle at var(--mx, 100%) var(--my, 0%), rgba(162, 218, 255, 0.35) 0%, transparent 60%),
     linear-gradient(130deg, rgba(255, 255, 255, 0.16) 0%, transparent 40%);
   pointer-events: none;
+  transition: opacity 0.3s;
 }
 .hero-assets {
   background: var(--assets-grad);
 }
 .hero-assets::before {
   background:
-    radial-gradient(85% 75% at 100% 0%, rgba(167, 224, 204, 0.22) 0%, transparent 62%),
+    radial-gradient(340px circle at var(--mx, 100%) var(--my, 0%), rgba(167, 224, 204, 0.3) 0%, transparent 60%),
     linear-gradient(130deg, rgba(255, 255, 255, 0.12) 0%, transparent 38%);
 }
 
