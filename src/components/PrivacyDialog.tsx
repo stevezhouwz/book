@@ -63,53 +63,55 @@ export function PrivacyDialog({ onAccept }: { onAccept: () => void }) {
 
   return (
     <>
-      <div className="dialog-root" role="dialog" aria-modal="true" aria-label="隐私政策与用户协议">
-        <div className="dialog-backdrop" />
-        <div className="dialog card update-dialog">
-          <div className="update-badge">
-            <ShieldCheck size={15} />
-            <span>隐私保护提示</span>
-          </div>
-          <h3>欢迎使用流光记账</h3>
-          <div className="legal-brief">
-            <p>
-              我们非常重视您的隐私与数据安全。在使用前，请阅读
-              <button type="button" className="legal-link" onClick={() => setReading('terms')}>
-                《用户协议》
-              </button>
-              和
-              <button type="button" className="legal-link" onClick={() => setReading('privacy')}>
-                《隐私政策》
-              </button>
-              。
-            </p>
-            <ul>
-              <li>未登录时，所有账单数据仅保存在您的本机，不上传任何服务器；</li>
-              <li>不收集 IMEI / 通讯录 / 定位信息，无第三方广告与追踪 SDK；</li>
-              <li>仅在您主动开启云同步或检查更新时使用网络权限。</li>
-            </ul>
-            {declined && (
-              <p className="neg small" style={{ marginTop: 8 }}>
-                您需同意《用户协议》和《隐私政策》后方可使用本应用；若不同意，可直接关闭退出应用。
+      {!reading && (
+        <div className="dialog-root" role="dialog" aria-modal="true" aria-label="隐私政策与用户协议">
+          <div className="dialog-backdrop" />
+          <div className="dialog card update-dialog">
+            <div className="update-badge">
+              <ShieldCheck size={15} />
+              <span>隐私保护提示</span>
+            </div>
+            <h3>欢迎使用流光记账</h3>
+            <div className="legal-brief">
+              <p>
+                我们非常重视您的隐私与数据安全。在使用前，请阅读
+                <button type="button" className="legal-link" onClick={() => setReading('terms')}>
+                  《用户协议》
+                </button>
+                和
+                <button type="button" className="legal-link" onClick={() => setReading('privacy')}>
+                  《隐私政策》
+                </button>
+                。
               </p>
-            )}
-          </div>
-          <div className="dialog-actions">
-            <button className="btn btn-ghost" onClick={() => setDeclined(true)}>
-              暂不同意
-            </button>
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                setPrivacyAccepted();
-                onAccept();
-              }}
-            >
-              同意并继续
-            </button>
+              <ul>
+                <li>未登录时，所有账单数据仅保存在您的本机，不上传任何服务器；</li>
+                <li>不收集 IMEI / 通讯录 / 定位信息，无第三方广告与追踪 SDK；</li>
+                <li>仅在您主动开启云同步或检查更新时使用网络权限。</li>
+              </ul>
+              {declined && (
+                <p className="neg small" style={{ marginTop: 8 }}>
+                  您需同意《用户协议》和《隐私政策》后方可使用本应用；若不同意，可直接关闭退出应用。
+                </p>
+              )}
+            </div>
+            <div className="dialog-actions">
+              <button className="btn btn-ghost" onClick={() => setDeclined(true)}>
+                暂不同意
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  setPrivacyAccepted();
+                  onAccept();
+                }}
+              >
+                同意并继续
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
       <LegalReaderSheet kind={reading} onClose={() => setReading(null)} />
     </>
   );
