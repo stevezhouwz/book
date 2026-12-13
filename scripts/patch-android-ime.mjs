@@ -33,7 +33,7 @@ const ktPath = findMainActivity(path.join(androidRoot, 'java'));
 if (ktPath) {
   const orig = fs.readFileSync(ktPath, 'utf8');
   const pkgMatch = orig.match(/^\s*package\s+[\w.]+/m);
-  const pkgLine = pkgMatch ? pkgMatch[0] : 'package com.lumen.ledger';
+  const pkgLine = pkgMatch ? pkgMatch[0] : 'package com.zhoudw.lumenledger';
   const nextKt = `${pkgLine}
 
 import android.os.Bundle

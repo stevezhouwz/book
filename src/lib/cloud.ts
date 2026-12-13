@@ -210,6 +210,22 @@ export async function cloudDownload(
   return { session: s, payload: dataOnly, profile: profile ?? null, updatedAt: rows[0].updated_at ?? null };
 }
 
+/** 删除当前账号在云端保存的全部账本备份数据（用于账号注销合规流程） */
+export async function cloudDeleteBackup(session: CloudSession): Promise<void> {
+  const s = await refreshSession(session);
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/ledger_backups?user_id=eq.${encodeURIComponent(s.user.id)}`, {
+    method: 'DELETE',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${s.accessToken}`,
+    },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.message || `云端数据删除失败 (${res.status})`);
+  }
+}
+
 /** 合并本地与云端数据（按 id 去重，同 id 以云端为准或保留较新） */
 export function mergeDataSets(local: DataSet, remote: DataSet): DataSet {
   const mergeList = <T extends { id: string }>(a: T[] = [], b: T[] = []) => {

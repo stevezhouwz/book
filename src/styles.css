@@ -4304,3 +4304,44 @@ textarea {
 :root[data-theme='dark'] .qtag-hist mark {
   color: #93c5fd;
 }
+
+/* ========= 隐私政策与用户协议弹窗 ========= */
+.legal-brief {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-2);
+  margin: 10px 0 18px;
+}
+.legal-brief p {
+  margin: 0 0 8px;
+}
+.legal-brief ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.legal-brief li {
+  margin: 4px 0;
+}
+.legal-link {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: inherit;
+  cursor: pointer;
+}
+.legal-doc {
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text-2);
+  padding-bottom: 12px;
+}
+.legal-doc h4 {
+  margin: 14px 0 4px;
+  font-size: 14.5px;
+  color: var(--text);
+}
+.legal-doc p {
+  margin: 0 0 6px;
+}

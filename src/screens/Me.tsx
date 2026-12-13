@@ -7,6 +7,7 @@ import { Avatar } from '../components/Avatar';
 import { LedgerSheet } from '../components/LedgerSheet';
 import { CloudSheet } from '../components/CloudSheet';
 import { UpdateDialog } from '../components/UpdateDialog';
+import { LegalReaderSheet } from '../components/PrivacyDialog';
 import { APP_VERSION, checkForUpdate, type ReleaseInfo } from '../lib/updater';
 
 export function Me() {
@@ -21,6 +22,7 @@ export function Me() {
   const [cloudOpen, setCloudOpen] = useState(false);
   const [checkingUpd, setCheckingUpd] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<ReleaseInfo | null>(null);
+  const [legalKind, setLegalKind] = useState<'privacy' | 'terms' | null>(null);
 
   const handleCheckUpdate = async () => {
     if (checkingUpd) return;
@@ -112,6 +114,8 @@ export function Me() {
           value={checkingUpd ? '检查中…' : `v${APP_VERSION}`}
           onClick={handleCheckUpdate}
         />
+        <Row icon="lock" color="#059669" title="隐私政策" onClick={() => setLegalKind('privacy')} />
+        <Row icon="receipt" color="#525866" title="用户协议" onClick={() => setLegalKind('terms')} />
         <Row
           icon="info"
           color="#787570"
@@ -126,6 +130,7 @@ export function Me() {
       <LedgerSheet open={ledgerOpen} onClose={() => setLedgerOpen(false)} />
       <CloudSheet open={cloudOpen} onClose={() => setCloudOpen(false)} />
       <UpdateDialog info={updateInfo} onClose={() => setUpdateInfo(null)} />
+      <LegalReaderSheet kind={legalKind} onClose={() => setLegalKind(null)} />
     </div>
   );
 }

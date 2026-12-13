@@ -4,6 +4,7 @@ import { useApp, type Route } from './lib/store';
 import { TabBar } from './components/TabBar';
 import { ConfirmHost, ToastHost } from './components/Overlays';
 import { UpdateDialog } from './components/UpdateDialog';
+import { PrivacyDialog, isPrivacyAccepted } from './components/PrivacyDialog';
 import { checkForUpdate, type ReleaseInfo } from './lib/updater';
 import { Logo } from './components/Logo';
 import { Home } from './screens/Home';
@@ -221,6 +222,7 @@ export default function App() {
   const screenRef = useRef<HTMLElement>(null);
   const [showTop, setShowTop] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<ReleaseInfo | null>(null);
+  const [privacyOk, setPrivacyOk] = useState(() => isPrivacyAccepted());
 
   useEffect(() => {
     setShowTop(false);
@@ -245,7 +247,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !privacyOk) return;
     const t = setTimeout(() => {
       checkForUpdate(false)
         .then((res) => {
@@ -254,7 +256,7 @@ export default function App() {
         .catch(() => {});
     }, 2000);
     return () => clearTimeout(t);
-  }, [ready]);
+  }, [ready, privacyOk]);
   useTheme();
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -319,6 +321,7 @@ export default function App() {
       ))}
       <EntrySheet />
       <UpdateDialog info={updateInfo} onClose={() => setUpdateInfo(null)} />
+      {!privacyOk && <PrivacyDialog onAccept={() => setPrivacyOk(true)} />}
       <ConfirmHost />
       <ToastHost />
       {locked && <LockScreen />}

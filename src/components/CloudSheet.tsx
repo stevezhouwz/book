@@ -5,7 +5,7 @@ import { Sheet } from './Sheet';
 import { Segmented } from './ui';
 import { Avatar, AVATAR_PRESETS, compressAvatarFile } from './Avatar';
 import { useApp } from '../lib/store';
-import { cloudDownload, cloudSignIn, cloudSignUp, getAuthLockRemaining } from '../lib/cloud';
+import { cloudDeleteBackup, cloudDownload, cloudSignIn, cloudSignUp, getAuthLockRemaining } from '../lib/cloud';
 import { haptic } from '../lib/utils';
 
 export function CloudSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -147,6 +147,27 @@ export function CloudSheet({ open, onClose }: { open: boolean; onClose: () => vo
     }
     setCloudSession(null);
     toast('已退出账号');
+  };
+
+  const deleteCloudAccount = async () => {
+    if (!session) return;
+    const ok = await confirm({
+      title: '注销账号并删除云端数据？',
+      message: '此操作将永久删除你在云端保存的所有账单备份并退出登录（本机数据不受影响）。如需彻底注销注册邮箱，可发送邮件至 871495272@qq.com 处理。',
+      okText: '确认删除云端数据',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await cloudDeleteBackup(session);
+      setCloudSession(null);
+      toast('已清空云端数据并退出账号', 'success');
+    } catch (e) {
+      toast(String((e as Error)?.message ?? e), 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -298,8 +319,17 @@ export function CloudSheet({ open, onClose }: { open: boolean; onClose: () => vo
               </div>
             </div>
 
-            <button className="btn btn-danger-soft block" disabled={syncing} onClick={logout}>
+            <button className="btn btn-danger-soft block" disabled={syncing || busy} onClick={logout}>
               <LogOut size={16} /> 退出登录
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost block"
+              style={{ color: 'var(--expense)', fontSize: 13 }}
+              disabled={syncing || busy}
+              onClick={deleteCloudAccount}
+            >
+              注销账号并删除云端数据
             </button>
           </>
         )}
